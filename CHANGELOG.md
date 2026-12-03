@@ -8,6 +8,11 @@
 
 ---
 
+## [1.0.1] - 2026-12-03 (`versionCode: 2`)
+
+### Changes
+- Auto-bump app version on push to main (a453bec)
+
 ## [1.0] - 2026-12-03 (`versionCode: 1`)
 
 ### Added
