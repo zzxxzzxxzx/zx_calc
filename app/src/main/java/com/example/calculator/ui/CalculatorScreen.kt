@@ -30,7 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -77,7 +77,8 @@ fun CalculatorScreen(
             AppScreen.HISTORY -> {
                 HistoryScreen(
                     historyList = uiState.history,
-                    onSelectHistoryItem = viewModel::onHistoryItemClick,
+                    onSelectHistoryItem = { item, useRes -> viewModel.onHistoryItemClick(item, useRes, replaceExpression = false) },
+                    onReplaceHistoryItem = { item, useRes -> viewModel.onHistoryItemClick(item, useRes, replaceExpression = true) },
                     onClearHistory = viewModel::onClearHistory,
                     onBack = { viewModel.navigateTo(AppScreen.MAIN) }
                 )
@@ -200,10 +201,10 @@ private fun MainCalculatorScaffold(
                     .widthIn(max = 560.dp)
                     .fillMaxSize()
             ) {
-                val isConverter = uiState.appMode == AppMode.CONVERTER
+                val showCalculatorDisplay = uiState.appMode == AppMode.CALCULATOR || uiState.appMode == AppMode.SCIENTIFIC
                 val isScientific = uiState.appMode == AppMode.SCIENTIFIC
 
-                if (!isConverter) {
+                if (showCalculatorDisplay) {
                     CalculatorDisplay(
                         expression = uiState.expression,
                         previewResult = uiState.previewResult,
@@ -214,22 +215,27 @@ private fun MainCalculatorScaffold(
                         showAngleBadge = isScientific,
                         memoryValue = uiState.memoryValue,
                         isCompact = isScientific,
+                        lastAnswer = uiState.lastAnswer,
+                        onInsertAns = viewModel::onInsertAns,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(if (isScientific) 0.24f else 0.34f)
                     )
                 }
 
-                // 3-Tab Material 3 Navigation: Calculator | Scientific | Converter
+                // 5-Tab Material 3 Navigation: Calculator | Scientific | Converter | Programmer | Tools
                 val tabs = listOf(
                     AppMode.CALCULATOR to "Calculator",
                     AppMode.SCIENTIFIC to "Scientific",
-                    AppMode.CONVERTER to "Converter"
+                    AppMode.CONVERTER to "Converter",
+                    AppMode.PROGRAMMER to "Programmer",
+                    AppMode.TOOLS to "Tools"
                 )
                 val selectedTabIndex = tabs.indexOfFirst { it.first == uiState.appMode }.coerceAtLeast(0)
 
-                PrimaryTabRow(
+                PrimaryScrollableTabRow(
                     selectedTabIndex = selectedTabIndex,
+                    edgePadding = 12.dp,
                     containerColor = colors.background,
                     contentColor = colors.displayText,
                     indicator = {
@@ -359,6 +365,42 @@ private fun MainCalculatorScaffold(
                             onToggleSign = viewModel::onConverterToggleSign,
                             onSendToCalculator = viewModel::sendConverterResultToCalculator,
                             onUseCalculatorValue = viewModel::useCalculatorValueInConverter,
+                            onRefreshCurrency = viewModel::refreshCurrencyRates,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                    }
+
+                    AppMode.PROGRAMMER -> {
+                        ProgrammerScreen(
+                            state = uiState.programmerState,
+                            onSelectBase = viewModel::selectProgrammerBase,
+                            onDigit = viewModel::onProgrammerDigit,
+                            onOperator = viewModel::onProgrammerOperator,
+                            onNot = viewModel::onProgrammerNot,
+                            onToggleSign = viewModel::onProgrammerToggleSign,
+                            onBackspace = viewModel::onProgrammerBackspace,
+                            onClear = viewModel::onProgrammerClear,
+                            onEquals = viewModel::onProgrammerEquals,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                    }
+
+                    AppMode.TOOLS -> {
+                        PracticalToolsScreen(
+                            state = uiState.practicalToolsState,
+                            onSelectTab = viewModel::selectPracticalToolTab,
+                            onPriceChange = viewModel::setToolsPriceInput,
+                            onDiscountChange = viewModel::setToolsDiscountPercent,
+                            onVatChange = viewModel::setToolsVatPercent,
+                            onVatInclusiveChange = viewModel::setToolsVatInclusive,
+                            onBillChange = viewModel::setToolsBillInput,
+                            onTipChange = viewModel::setToolsTipPercent,
+                            onPeopleChange = viewModel::setToolsPeopleCount,
+                            onSendToCalculator = viewModel::sendToolsValueToCalculator,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)

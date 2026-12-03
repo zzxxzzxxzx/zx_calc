@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,8 @@ fun CalculatorDisplay(
     showAngleBadge: Boolean,
     memoryValue: Double?,
     isCompact: Boolean = false,
+    lastAnswer: String? = null,
+    onInsertAns: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalCalculatorColors.current
@@ -122,6 +125,44 @@ fun CalculatorDisplay(
                     ) {
                         Text(
                             text = "M ${CalculatorEngine.formatNumber(memoryValue)}",
+                            color = colors.accent,
+                            fontFamily = Outfit,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                val unclosedParens = (expression.count { it == '(' } - expression.count { it == ')' }).coerceAtLeast(0)
+                if (unclosedParens > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = "+$unclosedParens )",
+                            color = colors.accent,
+                            fontFamily = Outfit,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .testTag("badge_unclosed_parens")
+                        )
+                    }
+                }
+
+                if (lastAnswer != null) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.surfaceContainerHigh,
+                        modifier = Modifier
+                            .clickable { onInsertAns() }
+                            .testTag("btn_insert_ans")
+                    ) {
+                        Text(
+                            text = "Ans",
                             color = colors.accent,
                             fontFamily = Outfit,
                             fontSize = 11.sp,

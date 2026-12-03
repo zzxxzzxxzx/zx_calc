@@ -2,10 +2,17 @@ package com.example.calculator.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.calculator.data.CalculatorPreferences
+import com.example.calculator.data.CurrencyRepository
+import com.example.calculator.engine.BitwiseOp
 import com.example.calculator.engine.CalculatorEngine
 import com.example.calculator.engine.EvalResult
+import com.example.calculator.engine.NumberBase
+import com.example.calculator.engine.ProgrammerEngine
 import com.example.calculator.engine.UnitConverterEngine
+import com.example.calculator.model.PracticalToolTab
+import kotlinx.coroutines.Dispatchers
 import com.example.calculator.model.AngleMode
 import com.example.calculator.model.AppColorTheme
 import com.example.calculator.model.AppMode
@@ -19,6 +26,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class CalculatorViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -37,6 +46,13 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     val uiState: StateFlow<CalculatorUiState> = _uiState.asStateFlow()
 
     private var justCalculated = false
+
+    init {
+        val status = CurrencyRepository.loadFromCache(preferences.getCurrencyCacheJson())
+        _uiState.update {
+            it.copy(converterState = it.converterState.copy(currencyStatus = status))
+        }
+    }
 
     fun onDigit(digit: String) {
         _uiState.update { current ->
@@ -193,10 +209,18 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         val current = _uiState.value
         if (current.expression.isEmpty()) return
 
-        when (val eval = CalculatorEngine.evaluate(current.expression, current.angleMode)) {
+        val openCount = current.expression.count { it == '(' }
+        val closeCount = current.expression.count { it == ')' }
+        val balancedExpr = if (openCount > closeCount) {
+            current.expression + ")".repeat(openCount - closeCount)
+        } else {
+            current.expression
+        }
+
+        when (val eval = CalculatorEngine.evaluate(balancedExpr, current.angleMode)) {
             is EvalResult.Success -> {
                 val newHistoryItem = HistoryItem(
-                    expression = current.expression,
+                    expression = balancedExpr,
                     result = eval.formatted
                 )
                 val updatedHistory = listOf(newHistoryItem) + current.history
@@ -205,7 +229,9 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
                 _uiState.update {
                     it.copy(
+                        expression = balancedExpr,
                         evaluatedResult = eval.formatted,
+                        lastAnswer = eval.formatted.replace(",", ""),
                         previewResult = null,
                         isError = false,
                         errorMessage = null,
@@ -341,6 +367,28 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+
+    fun onInsertAns() {
+        val ans = _uiState.value.lastAnswer ?: return
+        _uiState.update { current ->
+            val expr = if (justCalculated) {
+                justCalculated = false
+                ans
+            } else if (current.expression.isNotEmpty() && (current.expression.last().isDigit() || current.expression.last() == ')' || current.expression.last() == 'π' || current.expression.last() == 'e')) {
+                "${current.expression}×$ans"
+            } else {
+                "${current.expression}$ans"
+            }
+            val preview = CalculatorEngine.evaluatePreview(expr, current.angleMode)
+            current.copy(
+                expression = expr,
+                previewResult = preview,
+                isError = false,
+                errorMessage = null
+            )
+        }
+    }
+
     fun onMemoryClear() {
         preferences.setMemoryValue(null)
         _uiState.update {
@@ -362,10 +410,10 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         return null
     }
 
-    fun onHistoryItemClick(item: HistoryItem, insertResult: Boolean) {
+    fun onHistoryItemClick(item: HistoryItem, insertResult: Boolean, replaceExpression: Boolean = false) {
         val textToInsert = if (insertResult) item.result.replace(",", "") else item.expression
         _uiState.update { current ->
-            val newExpr = if (justCalculated || current.expression.isEmpty()) {
+            val newExpr = if (replaceExpression || justCalculated || current.expression.isEmpty()) {
                 justCalculated = false
                 textToInsert
             } else if (isOperator(current.expression.last()) || current.expression.last() == '(') {
@@ -377,9 +425,10 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             current.copy(
                 expression = newExpr,
                 previewResult = preview,
+                evaluatedResult = if (replaceExpression) null else current.evaluatedResult,
                 activeScreen = AppScreen.MAIN,
                 isHistoryOpen = false,
-                infoMessage = "Inserted from history"
+                infoMessage = if (replaceExpression) "Replaced from history" else "Inserted from history"
             )
         }
     }
@@ -452,6 +501,35 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                     convertedValue = converted
                 )
             )
+        }
+        if (category == ConversionCategory.CURRENCY) {
+            refreshCurrencyRates()
+        }
+    }
+
+    fun refreshCurrencyRates() {
+        if (_uiState.value.converterState.isRefreshingRates) return
+        _uiState.update {
+            it.copy(converterState = it.converterState.copy(isRefreshingRates = true))
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                CurrencyRepository.fetchLiveRates()
+            }
+            if (result.success) {
+                preferences.saveCurrencyCacheJson(CurrencyRepository.exportCacheJson())
+            }
+            _uiState.update { current ->
+                val conv = current.converterState
+                val converted = UnitConverterEngine.convert(conv.inputValue, conv.fromUnit, conv.toUnit)
+                current.copy(
+                    converterState = conv.copy(
+                        convertedValue = converted,
+                        currencyStatus = result.statusLabel,
+                        isRefreshingRates = false
+                    )
+                )
+            }
         }
     }
 
@@ -593,6 +671,234 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                     infoMessage = "Loaded from calculator"
                 )
             }
+        }
+    }
+
+    // --- Programmer Mode Actions ---
+
+    fun selectProgrammerBase(base: NumberBase) {
+        _uiState.update { current ->
+            val prog = current.programmerState
+            val formatted = ProgrammerEngine.formatRaw(prog.currentValue, base)
+            current.copy(
+                programmerState = prog.copy(
+                    activeBase = base,
+                    inputText = formatted,
+                    errorMessage = null
+                )
+            )
+        }
+    }
+
+    fun onProgrammerDigit(digit: String) {
+        if (digit.isEmpty()) return
+        val ch = digit[0]
+        _uiState.update { current ->
+            val prog = current.programmerState
+            if (!ProgrammerEngine.isValidDigitForBase(ch, prog.activeBase)) return@update current
+
+            val newInput = if (prog.resetOnNextDigit || prog.inputText == "0") {
+                ch.uppercaseChar().toString()
+            } else {
+                prog.inputText + ch.uppercaseChar()
+            }
+            val parsed = ProgrammerEngine.parse(newInput, prog.activeBase) ?: return@update current
+            current.copy(
+                programmerState = prog.copy(
+                    inputText = newInput,
+                    currentValue = parsed,
+                    resetOnNextDigit = false,
+                    errorMessage = null
+                )
+            )
+        }
+    }
+
+    fun onProgrammerBackspace() {
+        _uiState.update { current ->
+            val prog = current.programmerState
+            if (prog.resetOnNextDigit) {
+                return@update current.copy(
+                    programmerState = prog.copy(
+                        inputText = "0",
+                        currentValue = 0L,
+                        resetOnNextDigit = false,
+                        errorMessage = null
+                    )
+                )
+            }
+            val newInput = if (prog.inputText.length <= 1 || (prog.inputText.length == 2 && prog.inputText.startsWith("-"))) {
+                "0"
+            } else {
+                prog.inputText.dropLast(1)
+            }
+            val parsed = ProgrammerEngine.parse(newInput, prog.activeBase) ?: 0L
+            current.copy(
+                programmerState = prog.copy(
+                    inputText = newInput,
+                    currentValue = parsed,
+                    errorMessage = null
+                )
+            )
+        }
+    }
+
+    fun onProgrammerClear() {
+        _uiState.update {
+            it.copy(
+                programmerState = it.programmerState.copy(
+                    inputText = "0",
+                    currentValue = 0L,
+                    pendingOperand = null,
+                    pendingOp = null,
+                    resetOnNextDigit = false,
+                    errorMessage = null
+                )
+            )
+        }
+    }
+
+    fun onProgrammerNot() {
+        _uiState.update { current ->
+            val prog = current.programmerState
+            val res = ProgrammerEngine.bitwiseNot(prog.currentValue)
+            current.copy(
+                programmerState = prog.copy(
+                    currentValue = res,
+                    inputText = ProgrammerEngine.formatRaw(res, prog.activeBase),
+                    resetOnNextDigit = true,
+                    errorMessage = null
+                )
+            )
+        }
+    }
+
+    fun onProgrammerToggleSign() {
+        _uiState.update { current ->
+            val prog = current.programmerState
+            val res = -prog.currentValue
+            current.copy(
+                programmerState = prog.copy(
+                    currentValue = res,
+                    inputText = ProgrammerEngine.formatRaw(res, prog.activeBase),
+                    errorMessage = null
+                )
+            )
+        }
+    }
+
+    fun onProgrammerOperator(op: BitwiseOp) {
+        _uiState.update { current ->
+            val prog = current.programmerState
+            val baseVal = if (prog.pendingOperand != null && prog.pendingOp != null && !prog.resetOnNextDigit) {
+                val computed = ProgrammerEngine.applyOp(prog.pendingOperand, prog.currentValue, prog.pendingOp)
+                if (computed == null) {
+                    return@update current.copy(
+                        programmerState = prog.copy(errorMessage = "Cannot divide by zero")
+                    )
+                }
+                computed
+            } else {
+                prog.currentValue
+            }
+            current.copy(
+                programmerState = prog.copy(
+                    currentValue = baseVal,
+                    inputText = ProgrammerEngine.formatRaw(baseVal, prog.activeBase),
+                    pendingOperand = baseVal,
+                    pendingOp = op,
+                    resetOnNextDigit = true,
+                    errorMessage = null
+                )
+            )
+        }
+    }
+
+    fun onProgrammerEquals() {
+        _uiState.update { current ->
+            val prog = current.programmerState
+            val lhs = prog.pendingOperand ?: return@update current
+            val op = prog.pendingOp ?: return@update current
+            val res = ProgrammerEngine.applyOp(lhs, prog.currentValue, op)
+                ?: return@update current.copy(
+                    programmerState = prog.copy(errorMessage = "Cannot divide by zero")
+                )
+            current.copy(
+                programmerState = prog.copy(
+                    currentValue = res,
+                    inputText = ProgrammerEngine.formatRaw(res, prog.activeBase),
+                    pendingOperand = null,
+                    pendingOp = null,
+                    resetOnNextDigit = true,
+                    errorMessage = null
+                )
+            )
+        }
+    }
+
+    // --- Practical Tools Actions ---
+
+    fun selectPracticalToolTab(tab: PracticalToolTab) {
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(activeTab = tab))
+        }
+    }
+
+    fun setToolsPriceInput(value: String) {
+        val cleaned = value.filter { it.isDigit() || it == '.' }.take(12)
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(priceInput = cleaned))
+        }
+    }
+
+    fun setToolsDiscountPercent(percent: Double) {
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(discountPercent = percent.coerceIn(0.0, 100.0)))
+        }
+    }
+
+    fun setToolsVatPercent(percent: Double) {
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(vatPercent = percent.coerceAtLeast(0.0)))
+        }
+    }
+
+    fun setToolsVatInclusive(inclusive: Boolean) {
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(isVatInclusive = inclusive))
+        }
+    }
+
+    fun setToolsBillInput(value: String) {
+        val cleaned = value.filter { it.isDigit() || it == '.' }.take(12)
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(billInput = cleaned))
+        }
+    }
+
+    fun setToolsTipPercent(percent: Double) {
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(tipPercent = percent.coerceAtLeast(0.0)))
+        }
+    }
+
+    fun setToolsPeopleCount(count: Int) {
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(peopleCount = count.coerceIn(1, 99)))
+        }
+    }
+
+    fun sendToolsValueToCalculator(value: Double) {
+        val formatted = CalculatorEngine.formatNumber(value).replace(",", "")
+        justCalculated = false
+        _uiState.update {
+            it.copy(
+                expression = formatted,
+                previewResult = null,
+                evaluatedResult = null,
+                appMode = AppMode.CALCULATOR,
+                infoMessage = "Sent to calculator"
+            )
         }
     }
 }

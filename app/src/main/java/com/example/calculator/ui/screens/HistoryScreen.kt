@@ -253,6 +253,7 @@ fun HistoryScreen(
                             item = item,
                             onUseResult = { onSelectHistoryItem(item, true) },
                             onUseFormula = { onSelectHistoryItem(item, false) },
+                            onReplaceResult = { onReplaceHistoryItem(item, true) },
                             onCopy = { copyText("${item.expression} = ${item.result}") }
                         )
                         HorizontalDivider(
@@ -271,6 +272,7 @@ private fun HistoryListEntry(
     item: HistoryItem,
     onUseResult: () -> Unit,
     onUseFormula: () -> Unit,
+    onReplaceResult: () -> Unit,
     onCopy: () -> Unit
 ) {
     val colors = LocalCalculatorColors.current
@@ -346,6 +348,19 @@ private fun HistoryListEntry(
                 ) {
                     Text(
                         text = "Use formula",
+                        fontFamily = Outfit,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                OutlinedButton(
+                    onClick = onReplaceResult,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Text(
+                        text = "Replace",
                         fontFamily = Outfit,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium

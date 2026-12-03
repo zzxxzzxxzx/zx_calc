@@ -1,5 +1,8 @@
 package com.example.calculator.model
 
+import com.example.calculator.engine.BitwiseOp
+import com.example.calculator.engine.NumberBase
+
 enum class AppScreen {
     MAIN,
     HISTORY,
@@ -97,10 +100,38 @@ data class HistoryItem(
     val timestamp: Long = System.currentTimeMillis()
 )
 
+
+data class ProgrammerState(
+    val activeBase: NumberBase = NumberBase.DEC,
+    val inputText: String = "0",
+    val currentValue: Long = 0L,
+    val pendingOperand: Long? = null,
+    val pendingOp: BitwiseOp? = null,
+    val resetOnNextDigit: Boolean = false,
+    val errorMessage: String? = null
+)
+
+enum class PracticalToolTab(val label: String) {
+    DISCOUNT_VAT("Discount & VAT"),
+    SPLIT_BILL("Split Bill")
+}
+
+data class PracticalToolsState(
+    val activeTab: PracticalToolTab = PracticalToolTab.DISCOUNT_VAT,
+    val priceInput: String = "1000",
+    val discountPercent: Double = 10.0,
+    val vatPercent: Double = 7.0,
+    val isVatInclusive: Boolean = false,
+    val billInput: String = "1000",
+    val tipPercent: Double = 0.0,
+    val peopleCount: Int = 2
+)
+
 data class CalculatorUiState(
     val expression: String = "",
     val previewResult: String? = null,
     val evaluatedResult: String? = null,
+    val lastAnswer: String? = null,
     val isError: Boolean = false,
     val errorMessage: String? = null,
     val angleMode: AngleMode = AngleMode.DEG,
@@ -116,5 +147,7 @@ data class CalculatorUiState(
     val isThemePickerOpen: Boolean = false,
     val infoMessage: String? = null,
     val appMode: AppMode = AppMode.CALCULATOR,
-    val converterState: ConverterState = ConverterState()
+    val converterState: ConverterState = ConverterState(),
+    val programmerState: ProgrammerState = ProgrammerState(),
+    val practicalToolsState: PracticalToolsState = PracticalToolsState()
 )

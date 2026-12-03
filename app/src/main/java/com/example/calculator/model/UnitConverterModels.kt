@@ -1,6 +1,8 @@
 package com.example.calculator.model
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AttachMoney
+import com.example.calculator.data.CurrencyRepository
 import androidx.compose.material.icons.filled.AvTimer
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.CropSquare
@@ -14,7 +16,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 enum class AppMode {
     CALCULATOR,
     SCIENTIFIC,
-    CONVERTER
+    CONVERTER,
+    PROGRAMMER,
+    TOOLS
 }
 
 data class UnitDefinition(
@@ -136,6 +140,29 @@ enum class ConversionCategory(
             UnitDefinition("wk", "Week", "wk", { it * 604800.0 }, { it / 604800.0 }),
             UnitDefinition("yr", "Year", "yr", { it * 31536000.0 }, { it / 31536000.0 })
         )
+    ),
+
+    CURRENCY(
+        displayName = "Currency",
+        icon = Icons.Default.AttachMoney,
+        units = listOf(
+            UnitDefinition("USD", "US Dollar", "USD", { it }, { it }),
+            UnitDefinition("THB", "Thai Baht", "THB", { it / CurrencyRepository.getRate("THB") }, { it * CurrencyRepository.getRate("THB") }),
+            UnitDefinition("EUR", "Euro", "EUR", { it / CurrencyRepository.getRate("EUR") }, { it * CurrencyRepository.getRate("EUR") }),
+            UnitDefinition("GBP", "British Pound", "GBP", { it / CurrencyRepository.getRate("GBP") }, { it * CurrencyRepository.getRate("GBP") }),
+            UnitDefinition("JPY", "Japanese Yen", "JPY", { it / CurrencyRepository.getRate("JPY") }, { it * CurrencyRepository.getRate("JPY") }),
+            UnitDefinition("CNY", "Chinese Yuan", "CNY", { it / CurrencyRepository.getRate("CNY") }, { it * CurrencyRepository.getRate("CNY") }),
+            UnitDefinition("KRW", "South Korean Won", "KRW", { it / CurrencyRepository.getRate("KRW") }, { it * CurrencyRepository.getRate("KRW") }),
+            UnitDefinition("SGD", "Singapore Dollar", "SGD", { it / CurrencyRepository.getRate("SGD") }, { it * CurrencyRepository.getRate("SGD") }),
+            UnitDefinition("AUD", "Australian Dollar", "AUD", { it / CurrencyRepository.getRate("AUD") }, { it * CurrencyRepository.getRate("AUD") }),
+            UnitDefinition("CAD", "Canadian Dollar", "CAD", { it / CurrencyRepository.getRate("CAD") }, { it * CurrencyRepository.getRate("CAD") }),
+            UnitDefinition("CHF", "Swiss Franc", "CHF", { it / CurrencyRepository.getRate("CHF") }, { it * CurrencyRepository.getRate("CHF") }),
+            UnitDefinition("INR", "Indian Rupee", "INR", { it / CurrencyRepository.getRate("INR") }, { it * CurrencyRepository.getRate("INR") }),
+            UnitDefinition("MYR", "Malaysian Ringgit", "MYR", { it / CurrencyRepository.getRate("MYR") }, { it * CurrencyRepository.getRate("MYR") }),
+            UnitDefinition("VND", "Vietnamese Dong", "VND", { it / CurrencyRepository.getRate("VND") }, { it * CurrencyRepository.getRate("VND") }),
+            UnitDefinition("HKD", "Hong Kong Dollar", "HKD", { it / CurrencyRepository.getRate("HKD") }, { it * CurrencyRepository.getRate("HKD") }),
+            UnitDefinition("TWD", "Taiwan Dollar", "TWD", { it / CurrencyRepository.getRate("TWD") }, { it * CurrencyRepository.getRate("TWD") })
+        )
     )
 }
 
@@ -144,5 +171,7 @@ data class ConverterState(
     val fromUnit: UnitDefinition = ConversionCategory.LENGTH.units[0], // Meter
     val toUnit: UnitDefinition = ConversionCategory.LENGTH.units[1],   // Kilometer
     val inputValue: String = "1",
-    val convertedValue: String = "0.001"
+    val convertedValue: String = "0.001",
+    val currencyStatus: String = "Offline rates",
+    val isRefreshingRates: Boolean = false
 )

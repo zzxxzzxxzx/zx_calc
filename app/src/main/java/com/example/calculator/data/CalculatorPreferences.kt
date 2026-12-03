@@ -20,6 +20,7 @@ class CalculatorPreferences(context: Context) {
         private const val KEY_MEMORY_VALUE = "pref_memory_value"
         private const val KEY_HISTORY_JSON = "pref_history_json"
         private const val KEY_HAPTIC_ENABLED = "pref_haptic_enabled"
+        private const val KEY_CURRENCY_CACHE_JSON = "pref_currency_cache_json"
     }
 
     fun getDarkMode(): DarkModeOption {
@@ -107,7 +108,6 @@ class CalculatorPreferences(context: Context) {
 
     fun saveHistory(history: List<HistoryItem>) {
         val jsonArray = JSONArray()
-        // Save max 50 items to keep storage lean
         history.take(50).forEach { item ->
             val obj = JSONObject()
             obj.put("id", item.id)
@@ -121,5 +121,13 @@ class CalculatorPreferences(context: Context) {
 
     fun clearHistory() {
         prefs.edit().remove(KEY_HISTORY_JSON).apply()
+    }
+
+    fun getCurrencyCacheJson(): String? {
+        return prefs.getString(KEY_CURRENCY_CACHE_JSON, null)
+    }
+
+    fun saveCurrencyCacheJson(json: String) {
+        prefs.edit().putString(KEY_CURRENCY_CACHE_JSON, json).apply()
     }
 }
