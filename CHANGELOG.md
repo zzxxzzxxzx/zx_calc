@@ -8,6 +8,11 @@
 
 ---
 
+## [1.1.1] - 2026-12-03 (`versionCode: 4`)
+
+### Changes
+- add features (54e441e)
+
 ## [1.1.0] - 2026-12-03 (`versionCode: 3`)
 
 ### Changes
