@@ -1,10 +1,16 @@
 package com.example.calculator.model
 
-enum class DarkModeOption(val displayName: String) {
-    SYSTEM("Auto (System)"),
-    LIGHT("Light"),
-    DARK("Dark"),
-    AMOLED("AMOLED Pitch Black")
+enum class AppScreen {
+    MAIN,
+    HISTORY,
+    SETTINGS
+}
+
+enum class DarkModeOption(val displayName: String, val shortName: String) {
+    SYSTEM("System default", "Auto"),
+    LIGHT("Light mode", "Light"),
+    DARK("Dark mode", "Dark"),
+    AMOLED("AMOLED black", "AMOLED")
 }
 
 enum class AppColorTheme(
@@ -14,68 +20,68 @@ enum class AppColorTheme(
     val surfaceDarkHex: Long,
     val surfaceLightHex: Long
 ) {
+    ELECTRIC_BLUE(
+        title = "Electric Blue",
+        primaryHex = 0xFF1E6BFF,
+        secondaryHex = 0xFF4C8DFF,
+        surfaceDarkHex = 0xFF141D26,
+        surfaceLightHex = 0xFFE8F0FE
+    ),
     CYBER_CYAN(
-        title = "Cyber Cyan",
-        primaryHex = 0xFF00E5FF,
-        secondaryHex = 0xFF00B0FF,
-        surfaceDarkHex = 0xFF0B1320,
+        title = "Cyan Wave",
+        primaryHex = 0xFF00ACC1,
+        secondaryHex = 0xFF26C6DA,
+        surfaceDarkHex = 0xFF121D22,
         surfaceLightHex = 0xFFE0F7FA
     ),
-    SUNSET_CORAL(
-        title = "Sunset Coral",
-        primaryHex = 0xFFFF6D00,
-        secondaryHex = 0xFFFF3D00,
-        surfaceDarkHex = 0xFF1C120C,
-        surfaceLightHex = 0xFFFBE9E7
+    OCEAN_AZURE(
+        title = "Indigo Blue",
+        primaryHex = 0xFF3F51B5,
+        secondaryHex = 0xFF5C6BC0,
+        surfaceDarkHex = 0xFF141826,
+        surfaceLightHex = 0xFFE8EAF6
     ),
     EMERALD_MINT(
-        title = "Emerald Mint",
-        primaryHex = 0xFF00E676,
-        secondaryHex = 0xFF00C853,
-        surfaceDarkHex = 0xFF0A1810,
-        surfaceLightHex = 0xFFE8F8F0
+        title = "Emerald",
+        primaryHex = 0xFF0F9D58,
+        secondaryHex = 0xFF34A853,
+        surfaceDarkHex = 0xFF111C16,
+        surfaceLightHex = 0xFFE6F4EA
     ),
     VIVID_VIOLET(
-        title = "Vivid Violet",
-        primaryHex = 0xFFB388FF,
-        secondaryHex = 0xFF7C4DFF,
-        surfaceDarkHex = 0xFF140F22,
+        title = "Violet",
+        primaryHex = 0xFF7C4DFF,
+        secondaryHex = 0xFF9575CD,
+        surfaceDarkHex = 0xFF181424,
         surfaceLightHex = 0xFFEDE7F6
     ),
     SOLAR_AMBER(
-        title = "Solar Amber",
-        primaryHex = 0xFFFFD600,
-        secondaryHex = 0xFFFFAB00,
-        surfaceDarkHex = 0xFF1A170A,
-        surfaceLightHex = 0xFFFFF8E1
+        title = "Amber",
+        primaryHex = 0xFFE68A00,
+        secondaryHex = 0xFFF59E0B,
+        surfaceDarkHex = 0xFF1E1912,
+        surfaceLightHex = 0xFFFEF3C7
+    ),
+    SUNSET_CORAL(
+        title = "Coral",
+        primaryHex = 0xFFE65100,
+        secondaryHex = 0xFFFF7043,
+        surfaceDarkHex = 0xFF1F1613,
+        surfaceLightHex = 0xFFFBE9E7
     ),
     CRIMSON_BLAZE(
-        title = "Crimson Blaze",
-        primaryHex = 0xFFFF1744,
-        secondaryHex = 0xFFF50057,
-        surfaceDarkHex = 0xFF1A0D10,
-        surfaceLightHex = 0xFFFFEBEE
-    ),
-    OCEAN_AZURE(
-        title = "Ocean Azure",
-        primaryHex = 0xFF2979FF,
-        secondaryHex = 0xFF00B0FF,
-        surfaceDarkHex = 0xFF0D1424,
-        surfaceLightHex = 0xFFE3F2FD
-    ),
-    NORDIC_SLATE(
-        title = "Nordic Slate",
-        primaryHex = 0xFF88C0D0,
-        secondaryHex = 0xFF81A1C1,
-        surfaceDarkHex = 0xFF1E2430,
-        surfaceLightHex = 0xFFECEFF4
+        title = "Crimson",
+        primaryHex = 0xFFE11D48,
+        secondaryHex = 0xFFF43F5E,
+        surfaceDarkHex = 0xFF1F1317,
+        surfaceLightHex = 0xFFFFE4E6
     ),
     DYNAMIC_MATERIAL(
         title = "Dynamic M3",
-        primaryHex = 0xFF6750A4,
-        secondaryHex = 0xFF625B71,
-        surfaceDarkHex = 0xFF141218,
-        surfaceLightHex = 0xFFFDF7FF
+        primaryHex = 0xFF1E6BFF,
+        secondaryHex = 0xFF5E81AC,
+        surfaceDarkHex = 0xFF141B24,
+        surfaceLightHex = 0xFFEBF2FA
     )
 }
 
@@ -99,10 +105,13 @@ data class CalculatorUiState(
     val errorMessage: String? = null,
     val angleMode: AngleMode = AngleMode.DEG,
     val isScientificOpen: Boolean = false,
+    val isInverseTrig: Boolean = false,
     val memoryValue: Double? = null,
     val history: List<HistoryItem> = emptyList(),
     val darkMode: DarkModeOption = DarkModeOption.SYSTEM,
-    val colorTheme: AppColorTheme = AppColorTheme.CYBER_CYAN,
+    val colorTheme: AppColorTheme = AppColorTheme.ELECTRIC_BLUE,
+    val hapticEnabled: Boolean = true,
+    val activeScreen: AppScreen = AppScreen.MAIN,
     val isHistoryOpen: Boolean = false,
     val isThemePickerOpen: Boolean = false,
     val infoMessage: String? = null,

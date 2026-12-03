@@ -22,22 +22,24 @@ val Outfit = FontFamily(
 
 val Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = JetBrainsMono,
-        fontWeight = FontWeight.Bold,
-        fontSize = 48.sp,
-        lineHeight = 56.sp,
-        letterSpacing = (-0.5).sp
+        fontFamily = Outfit,
+        fontWeight = FontWeight.Medium,
+        fontSize = 46.sp,
+        lineHeight = 54.sp,
+        letterSpacing = (-0.5).sp,
+        fontFeatureSettings = "tnum"
     ),
     displayMedium = TextStyle(
-        fontFamily = JetBrainsMono,
+        fontFamily = Outfit,
         fontWeight = FontWeight.SemiBold,
         fontSize = 36.sp,
         lineHeight = 44.sp,
-        letterSpacing = 0.sp
+        letterSpacing = 0.sp,
+        fontFeatureSettings = "tnum"
     ),
     headlineMedium = TextStyle(
         fontFamily = Outfit,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 32.sp
     ),
@@ -45,13 +47,14 @@ val Typography = Typography(
         fontFamily = Outfit,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
-        lineHeight = 26.sp
+        lineHeight = 28.sp,
+        letterSpacing = 0.5.sp
     ),
     titleMedium = TextStyle(
         fontFamily = Outfit,
         fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
-        lineHeight = 22.sp
+        lineHeight = 24.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = Outfit,
@@ -67,8 +70,20 @@ val Typography = Typography(
     ),
     labelLarge = TextStyle(
         fontFamily = Outfit,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
         lineHeight = 20.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = Outfit,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    ),
+    labelSmall = TextStyle(
+        fontFamily = Outfit,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 14.sp
     )
 )

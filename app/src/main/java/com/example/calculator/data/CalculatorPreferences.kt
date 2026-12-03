@@ -19,6 +19,7 @@ class CalculatorPreferences(context: Context) {
         private const val KEY_ANGLE_MODE = "pref_angle_mode"
         private const val KEY_MEMORY_VALUE = "pref_memory_value"
         private const val KEY_HISTORY_JSON = "pref_history_json"
+        private const val KEY_HAPTIC_ENABLED = "pref_haptic_enabled"
     }
 
     fun getDarkMode(): DarkModeOption {
@@ -35,11 +36,11 @@ class CalculatorPreferences(context: Context) {
     }
 
     fun getColorTheme(): AppColorTheme {
-        val name = prefs.getString(KEY_COLOR_THEME, AppColorTheme.CYBER_CYAN.name)
+        val name = prefs.getString(KEY_COLOR_THEME, AppColorTheme.ELECTRIC_BLUE.name)
         return try {
-            AppColorTheme.valueOf(name ?: AppColorTheme.CYBER_CYAN.name)
+            AppColorTheme.valueOf(name ?: AppColorTheme.ELECTRIC_BLUE.name)
         } catch (e: Exception) {
-            AppColorTheme.CYBER_CYAN
+            AppColorTheme.ELECTRIC_BLUE
         }
     }
 
@@ -58,6 +59,14 @@ class CalculatorPreferences(context: Context) {
 
     fun setAngleMode(mode: AngleMode) {
         prefs.edit().putString(KEY_ANGLE_MODE, mode.name).apply()
+    }
+
+    fun getHapticEnabled(): Boolean {
+        return prefs.getBoolean(KEY_HAPTIC_ENABLED, true)
+    }
+
+    fun setHapticEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_HAPTIC_ENABLED, enabled).apply()
     }
 
     fun getMemoryValue(): Double? {

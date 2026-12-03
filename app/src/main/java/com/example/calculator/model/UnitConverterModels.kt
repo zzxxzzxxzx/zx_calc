@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class AppMode {
     CALCULATOR,
+    SCIENTIFIC,
     CONVERTER
 }
 

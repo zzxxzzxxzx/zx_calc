@@ -11,6 +11,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.calculator.model.AppMode
+import com.example.calculator.model.AppScreen
 import com.example.calculator.ui.CalculatorScreen
 import com.example.calculator.viewmodel.CalculatorViewModel
 import com.example.ui.theme.ZxCalcTheme
@@ -26,25 +28,20 @@ class MainActivity : ComponentActivity() {
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-            // Handle back button for closing open sheets, scientific keypad, or returning to calculator mode
             BackHandler(
-                enabled = uiState.isThemePickerOpen ||
-                    uiState.isHistoryOpen ||
-                    uiState.isScientificOpen ||
-                    uiState.appMode == com.example.calculator.model.AppMode.CONVERTER
+                enabled = uiState.activeScreen != AppScreen.MAIN ||
+                    uiState.appMode != AppMode.CALCULATOR
             ) {
                 when {
-                    uiState.isThemePickerOpen -> viewModel.setThemePickerOpen(false)
-                    uiState.isHistoryOpen -> viewModel.setHistoryOpen(false)
-                    uiState.isScientificOpen -> viewModel.onToggleScientific()
-                    uiState.appMode == com.example.calculator.model.AppMode.CONVERTER ->
-                        viewModel.setAppMode(com.example.calculator.model.AppMode.CALCULATOR)
+                    uiState.activeScreen != AppScreen.MAIN -> viewModel.navigateTo(AppScreen.MAIN)
+                    uiState.appMode != AppMode.CALCULATOR -> viewModel.setAppMode(AppMode.CALCULATOR)
                 }
             }
 
             ZxCalcTheme(
                 darkMode = uiState.darkMode,
-                colorTheme = uiState.colorTheme
+                colorTheme = uiState.colorTheme,
+                hapticEnabled = uiState.hapticEnabled
             ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     CalculatorScreen(

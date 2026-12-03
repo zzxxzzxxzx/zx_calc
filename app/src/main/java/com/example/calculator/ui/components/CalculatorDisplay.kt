@@ -8,9 +8,6 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,13 +19,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +33,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -49,8 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.calculator.engine.CalculatorEngine
 import com.example.calculator.model.AngleMode
-import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalCalculatorColors
+import com.example.ui.theme.LocalHapticEnabled
 import com.example.ui.theme.Outfit
 
 @Composable
@@ -61,17 +54,17 @@ fun CalculatorDisplay(
     isError: Boolean,
     errorMessage: String?,
     angleMode: AngleMode,
+    showAngleBadge: Boolean,
     memoryValue: Double?,
-    onBackspace: () -> Unit,
-    onClear: () -> Unit,
+    isCompact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalCalculatorColors.current
     val scrollState = rememberScrollState()
     val context = LocalContext.current
     val view = LocalView.current
+    val hapticEnabled = LocalHapticEnabled.current
 
-    // Auto scroll expression to rightmost character
     LaunchedEffect(expression) {
         scrollState.animateScrollTo(scrollState.maxValue)
     }
@@ -80,108 +73,91 @@ fun CalculatorDisplay(
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText("Calculator Result", textToCopy)
         clipboard.setPrimaryClip(clip)
-        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (hapticEnabled) {
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        }
         Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
     }
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(colors.displayBg)
-            .padding(16.dp)
-            .testTag("calculator_display")
+            .padding(horizontal = 24.dp, vertical = if (isCompact) 6.dp else 12.dp)
+            .testTag("calculator_display"),
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.End
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.End
+        // Subtle status badges & copy icon row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(32.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Top Status Row: Deg/Rad badge, Memory Badge, Backspace button
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    // Angle Mode Pill
+                if (showAngleBadge || angleMode == AngleMode.RAD) {
                     Surface(
-                        shape = CircleShape,
-                        color = colors.accent.copy(alpha = 0.15f)
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.surfaceContainerHigh
                     ) {
                         Text(
                             text = angleMode.name,
                             color = colors.accent,
                             fontFamily = Outfit,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
-
-                    // Memory Pill if active
-                    if (memoryValue != null) {
-                        Surface(
-                            shape = CircleShape,
-                            color = colors.accent.copy(alpha = 0.22f)
-                        ) {
-                            Text(
-                                text = "M: ${CalculatorEngine.formatNumber(memoryValue)}",
-                                color = colors.accent,
-                                fontFamily = Outfit,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
                 }
 
-                // Copy & Backspace actions
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (evaluatedResult != null || expression.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                val text = evaluatedResult ?: previewResult ?: expression
-                                if (text.isNotEmpty()) copyToClipboard(text)
-                            },
-                            modifier = Modifier
-                                .size(36.dp)
-                                .testTag("btn_copy_display")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ContentCopy,
-                                contentDescription = "Copy result",
-                                tint = colors.displayText.copy(alpha = 0.6f),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    if (expression.isNotEmpty()) {
-                        IconButton(
-                            onClick = onBackspace,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .testTag("btn_backspace")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Backspace,
-                                contentDescription = "Delete",
-                                tint = colors.accent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                if (memoryValue != null) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = "M ${CalculatorEngine.formatNumber(memoryValue)}",
+                            color = colors.accent,
+                            fontFamily = Outfit,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            if (evaluatedResult != null || previewResult != null || expression.isNotEmpty()) {
+                IconButton(
+                    onClick = {
+                        val text = evaluatedResult ?: previewResult ?: expression
+                        if (text.isNotEmpty()) copyToClipboard(text)
+                    },
+                    modifier = Modifier
+                        .size(32.dp)
+                        .testTag("btn_copy_display")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentCopy,
+                        contentDescription = "Copy result",
+                        tint = colors.displaySecondaryText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
 
-            // Main Expression View with Horizontal Scroll
+        // Right-aligned expression and result
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.Bottom
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -189,31 +165,46 @@ fun CalculatorDisplay(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val exprSize = when {
+                    isCompact && expression.length > 14 -> 24.sp
+                    isCompact -> 30.sp
+                    expression.length > 18 -> 26.sp
+                    expression.length > 12 -> 32.sp
+                    else -> 38.sp
+                }
+
                 Text(
                     text = if (expression.isEmpty()) "0" else expression,
-                    color = if (expression.isEmpty()) colors.displayText.copy(alpha = 0.35f) else colors.displayText,
-                    fontFamily = JetBrainsMono,
-                    fontSize = if (expression.length > 14) 28.sp else 38.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    color = if (expression.isEmpty()) {
+                        colors.displaySecondaryText
+                    } else {
+                        colors.displayText
+                    },
+                    fontFamily = Outfit,
+                    fontSize = exprSize,
+                    fontWeight = FontWeight.Normal,
                     textAlign = TextAlign.End,
                     maxLines = 1,
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontSize = exprSize,
+                        fontFeatureSettings = "tnum"
+                    ),
                     modifier = Modifier.testTag("expression_text")
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
 
-            // Evaluated Result or Live Preview or Error
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(34.dp),
+                    .height(if (isCompact) 38.dp else 52.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
                 if (isError) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.testTag("error_badge")
                     ) {
                         Text(
@@ -223,33 +214,48 @@ fun CalculatorDisplay(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
                                 .testTag("error_text")
                         )
                     }
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AnimatedVisibility(
-                            visible = evaluatedResult != null || previewResult != null,
-                            enter = fadeIn() + slideInVertically { it / 2 },
-                            exit = fadeOut() + slideOutVertically { it / 2 }
-                        ) {
-                            val displayText = evaluatedResult ?: previewResult ?: ""
-                            Text(
-                                text = if (displayText.isNotEmpty()) "= $displayText" else "",
-                                color = colors.displayPreview,
-                                fontFamily = JetBrainsMono,
-                                fontSize = if (evaluatedResult != null) 30.sp else 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.End,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .clickable {
-                                        if (displayText.isNotEmpty()) copyToClipboard(displayText)
-                                    }
-                                    .testTag("preview_result_text")
-                            )
+                    val displayText = evaluatedResult ?: previewResult ?: ""
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = displayText.isNotEmpty(),
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        val resultSize = when {
+                            isCompact -> 28.sp
+                            evaluatedResult != null && displayText.length > 12 -> 32.sp
+                            evaluatedResult != null -> 40.sp
+                            else -> 28.sp
                         }
+                        Text(
+                            text = "= $displayText",
+                            color = if (evaluatedResult != null) {
+                                colors.displayResult
+                            } else {
+                                colors.displayResult.copy(alpha = 0.8f)
+                            },
+                            fontFamily = Outfit,
+                            fontSize = resultSize,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontSize = resultSize,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    if (displayText.isNotEmpty()) copyToClipboard(displayText)
+                                }
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                .testTag("preview_result_text")
+                        )
                     }
                 }
             }

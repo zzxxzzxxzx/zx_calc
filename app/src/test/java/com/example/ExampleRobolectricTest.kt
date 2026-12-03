@@ -2,10 +2,13 @@ package com.example
 
 import com.example.calculator.model.AngleMode
 import com.example.calculator.model.AppColorTheme
+import com.example.calculator.model.AppMode
+import com.example.calculator.model.AppScreen
 import com.example.calculator.model.CalculatorUiState
 import com.example.calculator.model.DarkModeOption
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExampleCalculatorStateTest {
@@ -19,7 +22,10 @@ class ExampleCalculatorStateTest {
         assertFalse(state.isError)
         assertEquals(AngleMode.DEG, state.angleMode)
         assertEquals(DarkModeOption.SYSTEM, state.darkMode)
-        assertEquals(AppColorTheme.CYBER_CYAN, state.colorTheme)
+        assertEquals(AppColorTheme.ELECTRIC_BLUE, state.colorTheme)
+        assertEquals(AppScreen.MAIN, state.activeScreen)
+        assertEquals(AppMode.CALCULATOR, state.appMode)
+        assertTrue(state.hapticEnabled)
     }
 
     @Test

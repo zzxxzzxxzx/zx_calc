@@ -1,23 +1,26 @@
 package com.example.ui.theme
 
+import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import com.example.calculator.model.AppColorTheme
 import com.example.calculator.model.DarkModeOption
 
 @Composable
 fun ZxCalcTheme(
     darkMode: DarkModeOption = DarkModeOption.SYSTEM,
-    colorTheme: AppColorTheme = AppColorTheme.CYBER_CYAN,
+    colorTheme: AppColorTheme = AppColorTheme.ELECTRIC_BLUE,
+    hapticEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val systemInDark = isSystemInDarkTheme()
@@ -30,61 +33,49 @@ fun ZxCalcTheme(
     val isAmoled = darkMode == DarkModeOption.AMOLED
 
     val context = LocalContext.current
-    val calcColors = if (colorTheme == AppColorTheme.DYNAMIC_MATERIAL && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val dynScheme = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        val bg = if (isAmoled) Color(0xFF000000) else dynScheme.background
-        CalculatorColors(
-            background = bg,
-            surface = if (isAmoled) Color(0xFF0D0D0D) else dynScheme.surface,
-            surfaceVariant = dynScheme.surfaceVariant,
-            displayBg = if (isAmoled) Color(0xFF000000) else dynScheme.surfaceContainerHigh,
-            displayText = dynScheme.onBackground,
-            displayPreview = dynScheme.primary,
-            numKeyBg = if (isAmoled) Color(0xFF141414) else dynScheme.surfaceContainer,
-            numKeyText = dynScheme.onSurface,
-            operatorKeyBg = dynScheme.primaryContainer.copy(alpha = 0.7f),
-            operatorKeyText = dynScheme.primary,
-            actionKeyBg = dynScheme.secondaryContainer.copy(alpha = 0.7f),
-            actionKeyText = dynScheme.onSecondaryContainer,
-            equalsKeyBg = dynScheme.primary,
-            equalsKeyText = dynScheme.onPrimary,
-            scientificKeyBg = dynScheme.surfaceContainerLow,
-            scientificKeyText = dynScheme.onSurfaceVariant,
-            accent = dynScheme.primary,
-            accentGlow = dynScheme.primary.copy(alpha = 0.3f),
-            isDark = isDark
-        )
+    val baseColorScheme = if (colorTheme == AppColorTheme.DYNAMIC_MATERIAL && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val dyn = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        if (isAmoled) {
+            dyn.copy(
+                background = Color(0xFF000000),
+                surface = Color(0xFF000000),
+                surfaceContainerLowest = Color(0xFF000000),
+                surfaceContainerLow = Color(0xFF0A0D12),
+                surfaceContainer = Color(0xFF11151C),
+                surfaceContainerHigh = Color(0xFF1A202B)
+            )
+        } else {
+            dyn
+        }
     } else {
-        getCalculatorColors(colorTheme, isDark, isAmoled)
+        buildM3ColorScheme(colorTheme, isDark, isAmoled)
     }
 
-    val m3ColorScheme = if (isDark) {
-        darkColorScheme(
-            primary = calcColors.accent,
-            secondary = calcColors.operatorKeyText,
-            background = calcColors.background,
-            surface = calcColors.surface,
-            onPrimary = calcColors.equalsKeyText,
-            onSecondary = Color.White,
-            onBackground = calcColors.displayText,
-            onSurface = calcColors.displayText
-        )
-    } else {
-        lightColorScheme(
-            primary = calcColors.accent,
-            secondary = calcColors.operatorKeyText,
-            background = calcColors.background,
-            surface = calcColors.surface,
-            onPrimary = calcColors.equalsKeyText,
-            onSecondary = Color.White,
-            onBackground = calcColors.displayText,
-            onSurface = calcColors.displayText
-        )
+    val calcColors = buildCalculatorColors(
+        theme = colorTheme,
+        colorScheme = baseColorScheme,
+        isDark = isDark,
+        isAmoled = isAmoled
+    )
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+            }
+        }
     }
 
-    CompositionLocalProvider(LocalCalculatorColors provides calcColors) {
+    CompositionLocalProvider(
+        LocalCalculatorColors provides calcColors,
+        LocalHapticEnabled provides hapticEnabled
+    ) {
         MaterialTheme(
-            colorScheme = m3ColorScheme,
+            colorScheme = baseColorScheme,
             typography = Typography,
             content = content
         )

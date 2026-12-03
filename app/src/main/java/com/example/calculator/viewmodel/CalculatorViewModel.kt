@@ -9,6 +9,7 @@ import com.example.calculator.engine.UnitConverterEngine
 import com.example.calculator.model.AngleMode
 import com.example.calculator.model.AppColorTheme
 import com.example.calculator.model.AppMode
+import com.example.calculator.model.AppScreen
 import com.example.calculator.model.CalculatorUiState
 import com.example.calculator.model.ConversionCategory
 import com.example.calculator.model.DarkModeOption
@@ -28,6 +29,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             darkMode = preferences.getDarkMode(),
             colorTheme = preferences.getColorTheme(),
             angleMode = preferences.getAngleMode(),
+            hapticEnabled = preferences.getHapticEnabled(),
             memoryValue = preferences.getMemoryValue(),
             history = preferences.getHistory()
         )
@@ -267,20 +269,33 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun onToggleAngleMode() {
+        val next = if (_uiState.value.angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
+        setAngleMode(next)
+    }
+
+    fun setAngleMode(mode: AngleMode) {
+        preferences.setAngleMode(mode)
         _uiState.update { current ->
-            val newMode = if (current.angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
-            preferences.setAngleMode(newMode)
-            val preview = CalculatorEngine.evaluatePreview(current.expression, newMode)
+            val preview = CalculatorEngine.evaluatePreview(current.expression, mode)
             current.copy(
-                angleMode = newMode,
-                previewResult = preview,
-                infoMessage = "Angle mode: ${newMode.name}"
+                angleMode = mode,
+                previewResult = preview
             )
         }
     }
 
+    fun onToggleInverseTrig() {
+        _uiState.update { it.copy(isInverseTrig = !it.isInverseTrig) }
+    }
+
     fun onToggleScientific() {
-        _uiState.update { it.copy(isScientificOpen = !it.isScientificOpen) }
+        _uiState.update { current ->
+            val nextMode = if (current.appMode == AppMode.SCIENTIFIC) AppMode.CALCULATOR else AppMode.SCIENTIFIC
+            current.copy(
+                isScientificOpen = nextMode == AppMode.SCIENTIFIC,
+                appMode = nextMode
+            )
+        }
     }
 
     fun onMemoryAdd() {
@@ -362,6 +377,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             current.copy(
                 expression = newExpr,
                 previewResult = preview,
+                activeScreen = AppScreen.MAIN,
                 isHistoryOpen = false,
                 infoMessage = "Inserted from history"
             )
@@ -385,12 +401,27 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         _uiState.update { it.copy(colorTheme = theme) }
     }
 
+    fun setHapticEnabled(enabled: Boolean) {
+        preferences.setHapticEnabled(enabled)
+        _uiState.update { it.copy(hapticEnabled = enabled) }
+    }
+
+    fun navigateTo(screen: AppScreen) {
+        _uiState.update {
+            it.copy(
+                activeScreen = screen,
+                isHistoryOpen = screen == AppScreen.HISTORY,
+                isThemePickerOpen = screen == AppScreen.SETTINGS
+            )
+        }
+    }
+
     fun setHistoryOpen(open: Boolean) {
-        _uiState.update { it.copy(isHistoryOpen = open) }
+        navigateTo(if (open) AppScreen.HISTORY else AppScreen.MAIN)
     }
 
     fun setThemePickerOpen(open: Boolean) {
-        _uiState.update { it.copy(isThemePickerOpen = open) }
+        navigateTo(if (open) AppScreen.SETTINGS else AppScreen.MAIN)
     }
 
     fun clearInfoMessage() {
@@ -400,7 +431,12 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     // --- Unit Converter Actions ---
 
     fun setAppMode(mode: AppMode) {
-        _uiState.update { it.copy(appMode = mode) }
+        _uiState.update {
+            it.copy(
+                appMode = mode,
+                isScientificOpen = mode == AppMode.SCIENTIFIC
+            )
+        }
     }
 
     fun selectConversionCategory(category: ConversionCategory) {

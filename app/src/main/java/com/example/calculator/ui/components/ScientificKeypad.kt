@@ -4,8 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -15,81 +16,174 @@ import com.example.ui.theme.LocalCalculatorColors
 @Composable
 fun ScientificKeypad(
     angleMode: AngleMode,
+    isInverseTrig: Boolean,
+    hasMemory: Boolean,
     onToggleAngleMode: () -> Unit,
+    onToggleInverseTrig: () -> Unit,
+    onParenthesis: () -> Unit,
+    onToggleSign: () -> Unit,
     onFunction: (String) -> Unit,
     onMemoryAdd: () -> Unit,
+    onMemorySubtract: () -> Unit,
     onMemoryRecall: () -> Unit,
     onMemoryClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalCalculatorColors.current
+    val spacing = 8.dp
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing, Alignment.Bottom)
     ) {
-        // Row 1: Angle Mode, sin, cos, tan, ln
+        val rowModifier = Modifier
+            .fillMaxWidth()
+            .weight(1f, fill = false)
+            .heightIn(min = 44.dp, max = 56.dp)
+
+        // Row 1: DEG/RAD, INV, ( ), ±, MC
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.spacedBy(spacing)
         ) {
             CalculatorButton(
                 text = angleMode.name,
-                backgroundColor = colors.accent.copy(alpha = 0.2f),
-                textColor = colors.accent,
+                backgroundColor = colors.operatorKeyBg,
+                textColor = colors.operatorKeyText,
                 onClick = onToggleAngleMode,
                 modifier = Modifier.weight(1f),
-                fontSize = 14.sp,
+                fontSize = 13.sp,
+                isCompact = true,
+                contentDesc = "Toggle Angle Mode ${angleMode.name}",
                 testTag = "btn_toggle_angle"
             )
             CalculatorButton(
-                text = "sin",
-                backgroundColor = colors.scientificKeyBg,
-                textColor = colors.scientificKeyText,
-                onClick = { onFunction("sin") },
+                text = "INV",
+                backgroundColor = if (isInverseTrig) colors.equalsKeyBg else colors.scientificKeyBg,
+                textColor = if (isInverseTrig) colors.equalsKeyText else colors.scientificKeyText,
+                onClick = onToggleInverseTrig,
                 modifier = Modifier.weight(1f),
-                fontSize = 14.sp
+                fontSize = 13.sp,
+                isCompact = true,
+                contentDesc = "Inverse Trigonometry",
+                testTag = "btn_toggle_inv"
             )
             CalculatorButton(
-                text = "cos",
+                text = "( )",
                 backgroundColor = colors.scientificKeyBg,
                 textColor = colors.scientificKeyText,
-                onClick = { onFunction("cos") },
+                onClick = onParenthesis,
                 modifier = Modifier.weight(1f),
-                fontSize = 14.sp
+                fontSize = 14.sp,
+                isCompact = true,
+                contentDesc = "Parentheses",
+                testTag = "btn_parenthesis"
             )
             CalculatorButton(
-                text = "tan",
+                text = "±",
                 backgroundColor = colors.scientificKeyBg,
                 textColor = colors.scientificKeyText,
-                onClick = { onFunction("tan") },
+                onClick = onToggleSign,
                 modifier = Modifier.weight(1f),
-                fontSize = 14.sp
+                fontSize = 16.sp,
+                isCompact = true,
+                contentDesc = "Toggle Sign",
+                testTag = "btn_plus_minus"
             )
+            CalculatorButton(
+                text = "MC",
+                backgroundColor = colors.scientificKeyBg,
+                textColor = if (hasMemory) colors.accent else colors.displaySecondaryText,
+                onClick = onMemoryClear,
+                modifier = Modifier.weight(1f),
+                fontSize = 13.sp,
+                isCompact = true,
+                contentDesc = "Memory Clear",
+                testTag = "btn_mc"
+            )
+        }
+
+        // Row 2: sin/asin, cos/acos, tan/atan, MR, M+
+        Row(
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            CalculatorButton(
+                text = if (isInverseTrig) "sin⁻¹" else "sin",
+                backgroundColor = colors.scientificKeyBg,
+                textColor = colors.scientificKeyText,
+                onClick = { onFunction(if (isInverseTrig) "asin" else "sin") },
+                modifier = Modifier.weight(1f),
+                fontSize = 14.sp,
+                isCompact = true,
+                testTag = if (isInverseTrig) "btn_asin" else "btn_sin"
+            )
+            CalculatorButton(
+                text = if (isInverseTrig) "cos⁻¹" else "cos",
+                backgroundColor = colors.scientificKeyBg,
+                textColor = colors.scientificKeyText,
+                onClick = { onFunction(if (isInverseTrig) "acos" else "cos") },
+                modifier = Modifier.weight(1f),
+                fontSize = 14.sp,
+                isCompact = true,
+                testTag = if (isInverseTrig) "btn_acos" else "btn_cos"
+            )
+            CalculatorButton(
+                text = if (isInverseTrig) "tan⁻¹" else "tan",
+                backgroundColor = colors.scientificKeyBg,
+                textColor = colors.scientificKeyText,
+                onClick = { onFunction(if (isInverseTrig) "atan" else "tan") },
+                modifier = Modifier.weight(1f),
+                fontSize = 14.sp,
+                isCompact = true,
+                testTag = if (isInverseTrig) "btn_atan" else "btn_tan"
+            )
+            CalculatorButton(
+                text = "MR",
+                backgroundColor = colors.scientificKeyBg,
+                textColor = if (hasMemory) colors.accent else colors.displaySecondaryText,
+                onClick = onMemoryRecall,
+                modifier = Modifier.weight(1f),
+                fontSize = 13.sp,
+                isCompact = true,
+                contentDesc = "Memory Recall",
+                testTag = "btn_mr"
+            )
+            CalculatorButton(
+                text = "M+",
+                backgroundColor = colors.scientificKeyBg,
+                textColor = colors.scientificKeyText,
+                onClick = onMemoryAdd,
+                modifier = Modifier.weight(1f),
+                fontSize = 13.sp,
+                isCompact = true,
+                contentDesc = "Memory Add",
+                testTag = "btn_m_plus"
+            )
+        }
+
+        // Row 3: ln, log, √, x², M-
+        Row(
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.spacedBy(spacing)
+        ) {
             CalculatorButton(
                 text = "ln",
                 backgroundColor = colors.scientificKeyBg,
                 textColor = colors.scientificKeyText,
                 onClick = { onFunction("ln") },
                 modifier = Modifier.weight(1f),
-                fontSize = 14.sp
+                fontSize = 14.sp,
+                isCompact = true
             )
-        }
-
-        // Row 2: log, √, x², xʸ, !
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
             CalculatorButton(
                 text = "log",
                 backgroundColor = colors.scientificKeyBg,
                 textColor = colors.scientificKeyText,
                 onClick = { onFunction("log") },
                 modifier = Modifier.weight(1f),
-                fontSize = 14.sp
+                fontSize = 14.sp,
+                isCompact = true
             )
             CalculatorButton(
                 text = "√",
@@ -97,7 +191,8 @@ fun ScientificKeypad(
                 textColor = colors.scientificKeyText,
                 onClick = { onFunction("√") },
                 modifier = Modifier.weight(1f),
-                fontSize = 16.sp
+                fontSize = 16.sp,
+                isCompact = true
             )
             CalculatorButton(
                 text = "x²",
@@ -105,30 +200,26 @@ fun ScientificKeypad(
                 textColor = colors.scientificKeyText,
                 onClick = { onFunction("x²") },
                 modifier = Modifier.weight(1f),
-                fontSize = 14.sp
+                fontSize = 14.sp,
+                isCompact = true
             )
             CalculatorButton(
-                text = "xʸ",
+                text = "M−",
                 backgroundColor = colors.scientificKeyBg,
                 textColor = colors.scientificKeyText,
-                onClick = { onFunction("xʸ") },
+                onClick = onMemorySubtract,
                 modifier = Modifier.weight(1f),
-                fontSize = 14.sp
-            )
-            CalculatorButton(
-                text = "n!",
-                backgroundColor = colors.scientificKeyBg,
-                textColor = colors.scientificKeyText,
-                onClick = { onFunction("!") },
-                modifier = Modifier.weight(1f),
-                fontSize = 14.sp
+                fontSize = 13.sp,
+                isCompact = true,
+                contentDesc = "Memory Subtract",
+                testTag = "btn_m_minus"
             )
         }
 
-        // Row 3: π, e, 1/x, MR, M+
+        // Row 4: π, e, 1/x, xʸ, n!
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.spacedBy(spacing)
         ) {
             CalculatorButton(
                 text = "π",
@@ -136,7 +227,8 @@ fun ScientificKeypad(
                 textColor = colors.scientificKeyText,
                 onClick = { onFunction("π") },
                 modifier = Modifier.weight(1f),
-                fontSize = 16.sp
+                fontSize = 16.sp,
+                isCompact = true
             )
             CalculatorButton(
                 text = "e",
@@ -144,7 +236,8 @@ fun ScientificKeypad(
                 textColor = colors.scientificKeyText,
                 onClick = { onFunction("e") },
                 modifier = Modifier.weight(1f),
-                fontSize = 16.sp
+                fontSize = 16.sp,
+                isCompact = true
             )
             CalculatorButton(
                 text = "1/x",
@@ -152,23 +245,26 @@ fun ScientificKeypad(
                 textColor = colors.scientificKeyText,
                 onClick = { onFunction("1/x") },
                 modifier = Modifier.weight(1f),
-                fontSize = 14.sp
+                fontSize = 14.sp,
+                isCompact = true
             )
             CalculatorButton(
-                text = "MR",
-                backgroundColor = colors.actionKeyBg.copy(alpha = 0.5f),
-                textColor = colors.actionKeyText,
-                onClick = onMemoryRecall,
+                text = "xʸ",
+                backgroundColor = colors.scientificKeyBg,
+                textColor = colors.scientificKeyText,
+                onClick = { onFunction("xʸ") },
                 modifier = Modifier.weight(1f),
-                fontSize = 13.sp
+                fontSize = 14.sp,
+                isCompact = true
             )
             CalculatorButton(
-                text = "M+",
-                backgroundColor = colors.actionKeyBg.copy(alpha = 0.5f),
-                textColor = colors.actionKeyText,
-                onClick = onMemoryAdd,
+                text = "n!",
+                backgroundColor = colors.scientificKeyBg,
+                textColor = colors.scientificKeyText,
+                onClick = { onFunction("!") },
                 modifier = Modifier.weight(1f),
-                fontSize = 13.sp
+                fontSize = 14.sp,
+                isCompact = true
             )
         }
     }
