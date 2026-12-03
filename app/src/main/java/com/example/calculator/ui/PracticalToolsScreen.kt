@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -52,6 +53,7 @@ import com.example.calculator.model.PracticalToolsState
 import com.example.ui.theme.LocalCalculatorColors
 import com.example.ui.theme.Outfit
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PracticalToolsScreen(
     state: PracticalToolsState,
