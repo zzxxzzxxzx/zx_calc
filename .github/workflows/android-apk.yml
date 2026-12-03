@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-debug-apk:
@@ -66,3 +66,20 @@ jobs:
           name: zx-calc-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Publish Debug APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK_FILE=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          TAG="latest-debug"
+          cp "$APK_FILE" "zx-calc-debug.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "zx-calc-debug.apk" --clobber
+            gh release edit "$TAG" --notes "Automated debug APK build from commit ${GITHUB_SHA::7}"
+          else
+            gh release create "$TAG" "zx-calc-debug.apk" \
+              --title "ZX Calc Latest Debug APK" \
+              --notes "Automated debug APK build from commit ${GITHUB_SHA::7}" \
+              --prerelease
+          fi
