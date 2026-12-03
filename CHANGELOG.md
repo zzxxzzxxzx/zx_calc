@@ -8,6 +8,11 @@
 
 ---
 
+## [1.1.0] - 2026-12-03 (`versionCode: 3`)
+
+### Changes
+- feat: run unit tests in CI and ship CalculatorEngine fixes (b4658ab)
+
 ## [1.0.1] - 2026-12-03 (`versionCode: 2`)
 
 ### Changes
