@@ -8,6 +8,12 @@
 
 ---
 
+## [1.1.2] - 2026-12-03 (`versionCode: 5`)
+
+### Changes
+- Add ExperimentalMaterial3Api annotation to PracticalToolsScreen (3d5f684)
+- add features (54e441e)
+
 ## [1.1.1] - 2026-12-03 (`versionCode: 4`)
 
 ### Changes
