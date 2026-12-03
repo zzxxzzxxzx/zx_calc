@@ -146,6 +146,20 @@ object CalculatorEngine {
                         sb.append(chars[i])
                         i++
                     }
+                    if (i < chars.size && chars[i] == 'E') {
+                        var expIdx = i + 1
+                        if (expIdx < chars.size && (chars[expIdx] == '+' || chars[expIdx] == '-')) {
+                            expIdx++
+                        }
+                        if (expIdx < chars.size && chars[expIdx].isDigit()) {
+                            sb.append(chars[i])
+                            i++
+                            if (i < chars.size && (chars[i] == '+' || chars[i] == '-')) {
+                               sb.append(chars[i])
+                               i++
+                            }
+                            while (i < chars.size && chars[i].isDigit()) { sb.append(chars[i]); i++ }
+                            } }
                     val num = sb.toString().toDoubleOrNull() ?: throw IllegalArgumentException("Invalid number")
                     val tok = Token.Number(num)
                     tokens.add(tok)
@@ -177,11 +191,12 @@ object CalculatorEngine {
                     // Check for unary minus: at start or after left paren or operator
                     if (c == '-' && (prevToken == null || prevToken is Token.LeftParen || prevToken is Token.Operator)) {
                         // Unary negation: treat as 0 - ... or unary operator with high precedence
-                        tokens.add(Token.Number(0.0))
-                        val tok = Token.Operator('-', 1)
+                        // tokens.add(Token.Number(0.0))
+                        val tok = Token.Operator('~', 3, isRightAssociative = true)
+                        // val tok = Token.Operator('-', 1)
                         tokens.add(tok)
                         prevToken = tok
-                    } else {
+                    } else if (c == '+' && (prevToken == null || prevToken is Token.LeftParen || prevToken is Token.Operator)) { /* Unary plus: no-op */ } else {
                         val precedence = when (c) {
                             '+', '-' -> 1
                             '*', '/' -> 2
@@ -324,6 +339,7 @@ object CalculatorEngine {
                     stack.push(a / 100.0)
                 }
                 is Token.Operator -> {
+                if (token.op == '~') { if (stack.isEmpty()) throw IllegalArgumentException("Missing operand"); stack.push(-stack.pop()) } else {
                     if (stack.size < 2) throw IllegalArgumentException("Missing operands")
                     val b = stack.pop()
                     val a = stack.pop()
@@ -338,7 +354,7 @@ object CalculatorEngine {
                         '^' -> a.pow(b)
                         else -> throw IllegalArgumentException("Unknown operator: ${token.op}")
                     }
-                    stack.push(res)
+                    stack.push(res) }
                 }
                 is Token.Function -> {
                     if (stack.isEmpty()) throw IllegalArgumentException("Missing argument for ${token.name}")
