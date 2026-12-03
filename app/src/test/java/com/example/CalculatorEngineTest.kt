@@ -74,4 +74,42 @@ class CalculatorEngineTest {
         val preview = CalculatorEngine.evaluatePreview("25×4+", AngleMode.DEG)
         assertEquals("100", preview)
     }
+
+    @Test
+    fun testUnaryMinusPrecedence() {
+        val divNeg = CalculatorEngine.evaluate("6÷-3", AngleMode.DEG)
+        assertTrue(divNeg is EvalResult.Success)
+        assertEquals("-2", (divNeg as EvalResult.Success).formatted)
+
+        val mulNeg = CalculatorEngine.evaluate("5×-3", AngleMode.DEG)
+        assertTrue(mulNeg is EvalResult.Success)
+        assertEquals("-15", (mulNeg as EvalResult.Success).formatted)
+
+        val powNeg = CalculatorEngine.evaluate("2^-3", AngleMode.DEG)
+        assertTrue(powNeg is EvalResult.Success)
+        assertEquals("0.125", (powNeg as EvalResult.Success).formatted)
+
+        val negPow = CalculatorEngine.evaluate("-2^2", AngleMode.DEG)
+        assertTrue(negPow is EvalResult.Success)
+        assertEquals("-4", (negPow as EvalResult.Success).formatted)
+
+        val parenNegPow = CalculatorEngine.evaluate("(-2)^2", AngleMode.DEG)
+        assertTrue(parenNegPow is EvalResult.Success)
+        assertEquals("4", (parenNegPow as EvalResult.Success).formatted)
+
+        val negTrig = CalculatorEngine.evaluate("-sin(90)", AngleMode.DEG)
+        assertTrue(negTrig is EvalResult.Success)
+        assertEquals("-1", (negTrig as EvalResult.Success).formatted)
+    }
+
+    @Test
+    fun testScientificNotationInput() {
+        val sciNeg = CalculatorEngine.evaluate("1.5E-2×2", AngleMode.DEG)
+        assertTrue(sciNeg is EvalResult.Success)
+        assertEquals("0.03", (sciNeg as EvalResult.Success).formatted)
+
+        val sciPos = CalculatorEngine.evaluate("1E3+500", AngleMode.DEG)
+        assertTrue(sciPos is EvalResult.Success)
+        assertEquals("1,500", (sciPos as EvalResult.Success).formatted)
+    }
 }
