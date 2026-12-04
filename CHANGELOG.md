@@ -21,6 +21,14 @@
 
 ---
 
+## [1.3.0] - 2026-12-04 (`versionCode: 8`)
+
+### Changes
+- feat: add Home Screen widget and advanced features (b111e1a)
+- feat: redesign calculator UI and build APK on session branch (6f278bc)
+- Add ExperimentalMaterial3Api annotation to PracticalToolsScreen (3d5f684)
+- add features (54e441e)
+
 ## [1.1.3] - 2026-12-04 (`versionCode: 6`)
 
 ### Changed
