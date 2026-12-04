@@ -43,7 +43,7 @@ fun CalculatorButton(
     contentDesc: String = text,
     fontSize: TextUnit = 24.sp,
     fontWeight: FontWeight = FontWeight.Medium,
-    shape: Shape = RoundedCornerShape(50),
+    shape: Shape = RoundedCornerShape(18.dp),
     isCompact: Boolean = false
 ) {
     val interactionSource = remember { MutableInteractionSource() }
