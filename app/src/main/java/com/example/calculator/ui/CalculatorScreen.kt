@@ -19,26 +19,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -46,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.calculator.model.AppMode
@@ -131,64 +133,6 @@ private fun MainCalculatorScaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         containerColor = colors.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "ZX CALC",
-                        color = colors.displayText,
-                        fontFamily = Outfit,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp
-                    )
-                },
-                actions = {
-                    IconButton(
-                        onClick = { viewModel.navigateTo(AppScreen.HISTORY) },
-                        modifier = Modifier.testTag("btn_open_history")
-                    ) {
-                        if (uiState.history.isNotEmpty()) {
-                            BadgedBox(
-                                badge = {
-                                    Badge(containerColor = colors.accent)
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.History,
-                                    contentDescription = "Calculation history",
-                                    tint = colors.displaySecondaryText,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.History,
-                                contentDescription = "Calculation history",
-                                tint = colors.displaySecondaryText,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = { viewModel.navigateTo(AppScreen.SETTINGS) },
-                        modifier = Modifier.testTag("btn_open_settings")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Settings,
-                            contentDescription = "Settings",
-                            tint = colors.displaySecondaryText,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.background,
-                    titleContentColor = colors.displayText
-                )
-            )
-        }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -200,9 +144,115 @@ private fun MainCalculatorScaffold(
                 modifier = Modifier
                     .widthIn(max = 560.dp)
                     .fillMaxSize()
+                    .padding(top = 8.dp, bottom = 10.dp)
             ) {
                 val showCalculatorDisplay = uiState.appMode == AppMode.CALCULATOR || uiState.appMode == AppMode.SCIENTIFIC
                 val isScientific = uiState.appMode == AppMode.SCIENTIFIC
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = colors.accent,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Z",
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontFamily = Outfit,
+                                fontSize = 25.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "ZX CALC",
+                            color = colors.displayText,
+                            fontFamily = Outfit,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.1.sp
+                        )
+                        Text(
+                            text = when (uiState.appMode) {
+                                AppMode.CALCULATOR -> "EVERYDAY MATH"
+                                AppMode.SCIENTIFIC -> "SCIENTIFIC STUDIO"
+                                AppMode.CONVERTER -> "UNIT CONVERSION"
+                                AppMode.PROGRAMMER -> "PROGRAMMER"
+                                AppMode.TOOLS -> "QUICK TOOLS"
+                            },
+                            color = colors.displaySecondaryText,
+                            fontFamily = Outfit,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.2.sp
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.surfaceContainer,
+                        border = BorderStroke(1.dp, colors.divider)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(42.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            IconButton(
+                                onClick = { viewModel.navigateTo(AppScreen.HISTORY) },
+                                modifier = Modifier.testTag("btn_open_history")
+                            ) {
+                                if (uiState.history.isNotEmpty()) {
+                                    BadgedBox(
+                                        badge = { Badge(containerColor = colors.accent) }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.History,
+                                            contentDescription = "Calculation history",
+                                            tint = colors.displaySecondaryText,
+                                            modifier = Modifier.size(21.dp)
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.History,
+                                        contentDescription = "Calculation history",
+                                        tint = colors.displaySecondaryText,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.surfaceContainer,
+                        border = BorderStroke(1.dp, colors.divider)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(42.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            IconButton(
+                                onClick = { viewModel.navigateTo(AppScreen.SETTINGS) },
+                                modifier = Modifier.testTag("btn_open_settings")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Settings,
+                                    contentDescription = "Settings",
+                                    tint = colors.displaySecondaryText,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
+                        }
+                    }
+                }
 
                 if (showCalculatorDisplay) {
                     CalculatorDisplay(
@@ -219,11 +269,18 @@ private fun MainCalculatorScaffold(
                         onInsertAns = viewModel::onInsertAns,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(if (isScientific) 0.24f else 0.34f)
+                            .weight(if (isScientific) 0.23f else 0.31f)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(colors.surfaceContainer)
+                            .border(
+                                width = 1.dp,
+                                color = colors.divider.copy(alpha = 0.55f),
+                                shape = RoundedCornerShape(28.dp)
+                            )
                     )
                 }
 
-                // 5-Tab Material 3 Navigation: Calculator | Scientific | Converter | Programmer | Tools
                 val tabs = listOf(
                     AppMode.CALCULATOR to "Calculator",
                     AppMode.SCIENTIFIC to "Scientific",
@@ -231,44 +288,40 @@ private fun MainCalculatorScaffold(
                     AppMode.PROGRAMMER to "Programmer",
                     AppMode.TOOLS to "Tools"
                 )
-                val selectedTabIndex = tabs.indexOfFirst { it.first == uiState.appMode }.coerceAtLeast(0)
 
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = selectedTabIndex,
-                    edgePadding = 12.dp,
-                    containerColor = colors.background,
-                    contentColor = colors.displayText,
-                    indicator = {
-                        TabRowDefaults.PrimaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(selectedTabIndex, matchContentSize = true),
-                            width = Dp.Unspecified,
-                            height = 3.dp,
-                            color = colors.accent
-                        )
-                    },
-                    divider = {
-                        HorizontalDivider(color = colors.divider)
-                    },
-                    modifier = Modifier.testTag("mode_tab_row")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 5.dp)
+                        .testTag("mode_tab_row"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     tabs.forEach { (mode, label) ->
                         val selected = uiState.appMode == mode
-                        Tab(
-                            selected = selected,
+                        Surface(
                             onClick = { viewModel.setAppMode(mode) },
-                            selectedContentColor = colors.displayText,
-                            unselectedContentColor = colors.displaySecondaryText,
-                            text = {
+                            shape = RoundedCornerShape(15.dp),
+                            color = if (selected) colors.accent else colors.surfaceContainer,
+                            border = if (selected) null else BorderStroke(1.dp, colors.divider.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .height(42.dp)
+                                .testTag("tab_${mode.name.lowercase()}")
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Text(
                                     text = label,
                                     fontFamily = Outfit,
-                                    fontSize = 15.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else colors.displaySecondaryText,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1
                                 )
-                            },
-                            modifier = Modifier.testTag("tab_${mode.name.lowercase()}")
-                        )
+                            }
+                        }
                     }
                 }
 
@@ -284,8 +337,8 @@ private fun MainCalculatorScaffold(
                             isCompact = false,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.66f)
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .weight(0.69f)
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
                         )
                     }
 
