@@ -116,6 +116,7 @@ fun ScientificKeypad(
                 modifier = Modifier.weight(1f),
                 fontSize = 14.sp,
                 isCompact = true,
+                contentDesc = if (isInverseTrig) "Inverse sine" else "Sine",
                 testTag = if (isInverseTrig) "btn_asin" else "btn_sin"
             )
             CalculatorButton(
@@ -126,6 +127,7 @@ fun ScientificKeypad(
                 modifier = Modifier.weight(1f),
                 fontSize = 14.sp,
                 isCompact = true,
+                contentDesc = if (isInverseTrig) "Inverse cosine" else "Cosine",
                 testTag = if (isInverseTrig) "btn_acos" else "btn_cos"
             )
             CalculatorButton(
@@ -136,6 +138,7 @@ fun ScientificKeypad(
                 modifier = Modifier.weight(1f),
                 fontSize = 14.sp,
                 isCompact = true,
+                contentDesc = if (isInverseTrig) "Inverse tangent" else "Tangent",
                 testTag = if (isInverseTrig) "btn_atan" else "btn_tan"
             )
             CalculatorButton(
@@ -174,7 +177,8 @@ fun ScientificKeypad(
                 onClick = { onFunction("ln") },
                 modifier = Modifier.weight(1f),
                 fontSize = 14.sp,
-                isCompact = true
+                isCompact = true,
+                contentDesc = "Natural logarithm"
             )
             CalculatorButton(
                 text = "log",
@@ -183,7 +187,8 @@ fun ScientificKeypad(
                 onClick = { onFunction("log") },
                 modifier = Modifier.weight(1f),
                 fontSize = 14.sp,
-                isCompact = true
+                isCompact = true,
+                contentDesc = "Logarithm base 10"
             )
             CalculatorButton(
                 text = "√",
@@ -192,7 +197,8 @@ fun ScientificKeypad(
                 onClick = { onFunction("√") },
                 modifier = Modifier.weight(1f),
                 fontSize = 16.sp,
-                isCompact = true
+                isCompact = true,
+                contentDesc = "Square root"
             )
             CalculatorButton(
                 text = "x²",
@@ -201,7 +207,8 @@ fun ScientificKeypad(
                 onClick = { onFunction("x²") },
                 modifier = Modifier.weight(1f),
                 fontSize = 14.sp,
-                isCompact = true
+                isCompact = true,
+                contentDesc = "Squared"
             )
             CalculatorButton(
                 text = "M−",
@@ -228,7 +235,8 @@ fun ScientificKeypad(
                 onClick = { onFunction("π") },
                 modifier = Modifier.weight(1f),
                 fontSize = 16.sp,
-                isCompact = true
+                isCompact = true,
+                contentDesc = "Pi"
             )
             CalculatorButton(
                 text = "e",
@@ -237,7 +245,8 @@ fun ScientificKeypad(
                 onClick = { onFunction("e") },
                 modifier = Modifier.weight(1f),
                 fontSize = 16.sp,
-                isCompact = true
+                isCompact = true,
+                contentDesc = "Euler's number e"
             )
             CalculatorButton(
                 text = "1/x",
@@ -246,7 +255,8 @@ fun ScientificKeypad(
                 onClick = { onFunction("1/x") },
                 modifier = Modifier.weight(1f),
                 fontSize = 14.sp,
-                isCompact = true
+                isCompact = true,
+                contentDesc = "Reciprocal 1 over x"
             )
             CalculatorButton(
                 text = "xʸ",
@@ -255,7 +265,8 @@ fun ScientificKeypad(
                 onClick = { onFunction("xʸ") },
                 modifier = Modifier.weight(1f),
                 fontSize = 14.sp,
-                isCompact = true
+                isCompact = true,
+                contentDesc = "Power x to the y"
             )
             CalculatorButton(
                 text = "n!",
@@ -264,7 +275,8 @@ fun ScientificKeypad(
                 onClick = { onFunction("!") },
                 modifier = Modifier.weight(1f),
                 fontSize = 14.sp,
-                isCompact = true
+                isCompact = true,
+                contentDesc = "Factorial"
             )
         }
     }

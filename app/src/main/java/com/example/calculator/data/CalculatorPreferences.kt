@@ -96,24 +96,28 @@ class CalculatorPreferences(context: Context) {
                         id = obj.optString("id", java.util.UUID.randomUUID().toString()),
                         expression = obj.getString("expression"),
                         result = obj.getString("result"),
-                        timestamp = obj.optLong("timestamp", System.currentTimeMillis())
+                        timestamp = obj.optLong("timestamp", System.currentTimeMillis()),
+                        isPinned = obj.optBoolean("isPinned", false),
+                        note = obj.optString("note", "")
                     )
                 )
             }
         } catch (e: Exception) {
             // Return empty list on parse error
         }
-        return list
+        return HistoryHelper.normalizeHistory(list)
     }
 
     fun saveHistory(history: List<HistoryItem>) {
         val jsonArray = JSONArray()
-        history.take(50).forEach { item ->
+        HistoryHelper.normalizeHistory(history).forEach { item ->
             val obj = JSONObject()
             obj.put("id", item.id)
             obj.put("expression", item.expression)
             obj.put("result", item.result)
             obj.put("timestamp", item.timestamp)
+            obj.put("isPinned", item.isPinned)
+            obj.put("note", item.note)
             jsonArray.put(obj)
         }
         prefs.edit().putString(KEY_HISTORY_JSON, jsonArray.toString()).apply()

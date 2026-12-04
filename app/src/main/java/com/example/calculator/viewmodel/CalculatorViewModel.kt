@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.calculator.data.CalculatorPreferences
 import com.example.calculator.data.CurrencyRepository
+import com.example.calculator.data.HistoryHelper
 import com.example.calculator.engine.BitwiseOp
 import com.example.calculator.engine.CalculatorEngine
 import com.example.calculator.engine.EvalResult
@@ -223,7 +224,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                     expression = balancedExpr,
                     result = eval.formatted
                 )
-                val updatedHistory = listOf(newHistoryItem) + current.history
+                val updatedHistory = HistoryHelper.normalizeHistory(listOf(newHistoryItem) + current.history)
                 preferences.saveHistory(updatedHistory)
                 justCalculated = true
 
@@ -429,6 +430,56 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 activeScreen = AppScreen.MAIN,
                 isHistoryOpen = false,
                 infoMessage = if (replaceExpression) "Replaced from history" else "Inserted from history"
+            )
+        }
+    }
+
+    fun togglePinHistoryItem(id: String) {
+        _uiState.update { current ->
+            var nowPinned = false
+            val updated = current.history.map { item ->
+                if (item.id == id) {
+                    nowPinned = !item.isPinned
+                    item.copy(isPinned = nowPinned)
+                } else {
+                    item
+                }
+            }
+            val normalized = HistoryHelper.normalizeHistory(updated)
+            preferences.saveHistory(normalized)
+            current.copy(
+                history = normalized,
+                infoMessage = if (nowPinned) "Pinned to top" else "Unpinned"
+            )
+        }
+    }
+
+    fun updateHistoryNote(id: String, note: String) {
+        val cleanNote = note.trim().take(120)
+        _uiState.update { current ->
+            val updated = current.history.map { item ->
+                if (item.id == id) item.copy(note = cleanNote) else item
+            }
+            val normalized = HistoryHelper.normalizeHistory(updated)
+            preferences.saveHistory(normalized)
+            current.copy(
+                history = normalized,
+                infoMessage = if (cleanNote.isEmpty()) "Note removed" else "Note saved"
+            )
+        }
+    }
+
+    fun onClearUnpinnedHistory() {
+        _uiState.update { current ->
+            val keptPinned = HistoryHelper.normalizeHistory(current.history.filter { it.isPinned })
+            if (keptPinned.isEmpty()) {
+                preferences.clearHistory()
+            } else {
+                preferences.saveHistory(keptPinned)
+            }
+            current.copy(
+                history = keptPinned,
+                infoMessage = if (keptPinned.isEmpty()) "History cleared" else "Cleared unpinned history"
             )
         }
     }
@@ -857,6 +908,12 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun setToolsExtraDiscountPercent(percent: Double) {
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(extraDiscountPercent = percent.coerceIn(0.0, 100.0)))
+        }
+    }
+
     fun setToolsVatPercent(percent: Double) {
         _uiState.update {
             it.copy(practicalToolsState = it.practicalToolsState.copy(vatPercent = percent.coerceAtLeast(0.0)))
@@ -885,6 +942,44 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     fun setToolsPeopleCount(count: Int) {
         _uiState.update {
             it.copy(practicalToolsState = it.practicalToolsState.copy(peopleCount = count.coerceIn(1, 99)))
+        }
+    }
+
+    fun setToolsStartDate(millisUtc: Long) {
+        val normalized = com.example.calculator.engine.PracticalToolsEngine.normalizeUtcDateMillis(millisUtc)
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(startDateMillisUtc = normalized))
+        }
+    }
+
+    fun setToolsEndDate(millisUtc: Long) {
+        val normalized = com.example.calculator.engine.PracticalToolsEngine.normalizeUtcDateMillis(millisUtc)
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(endDateMillisUtc = normalized))
+        }
+    }
+
+    fun swapToolsDates() {
+        _uiState.update { current ->
+            val tools = current.practicalToolsState
+            current.copy(
+                practicalToolsState = tools.copy(
+                    startDateMillisUtc = tools.endDateMillisUtc,
+                    endDateMillisUtc = tools.startDateMillisUtc
+                )
+            )
+        }
+    }
+
+    fun setToolsDateOffsetInput(value: String) {
+        val filtered = buildString {
+            value.forEachIndexed { index, ch ->
+                if (ch == '-' && index == 0) append(ch)
+                else if (ch.isDigit()) append(ch)
+            }
+        }.take(6)
+        _uiState.update {
+            it.copy(practicalToolsState = it.practicalToolsState.copy(dateOffsetDaysInput = filtered))
         }
     }
 

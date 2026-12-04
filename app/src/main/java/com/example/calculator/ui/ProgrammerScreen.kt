@@ -159,12 +159,12 @@ fun ProgrammerScreen(
                 .heightIn(min = 42.dp, max = 52.dp)
 
             Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                BitwiseKey("AND", Modifier.weight(1f)) { onOperator(BitwiseOp.AND) }
-                BitwiseKey("OR", Modifier.weight(1f)) { onOperator(BitwiseOp.OR) }
-                BitwiseKey("XOR", Modifier.weight(1f)) { onOperator(BitwiseOp.XOR) }
-                BitwiseKey("NOT", Modifier.weight(1f), onClick = onNot)
-                BitwiseKey("<<", Modifier.weight(1f)) { onOperator(BitwiseOp.SHL) }
-                BitwiseKey(">>", Modifier.weight(1f)) { onOperator(BitwiseOp.SHR) }
+                BitwiseKey("AND", "Bitwise AND", Modifier.weight(1f)) { onOperator(BitwiseOp.AND) }
+                BitwiseKey("OR", "Bitwise OR", Modifier.weight(1f)) { onOperator(BitwiseOp.OR) }
+                BitwiseKey("XOR", "Bitwise XOR", Modifier.weight(1f)) { onOperator(BitwiseOp.XOR) }
+                BitwiseKey("NOT", "Bitwise NOT", Modifier.weight(1f), onClick = onNot)
+                BitwiseKey("<<", "Bitwise shift left", Modifier.weight(1f)) { onOperator(BitwiseOp.SHL) }
+                BitwiseKey(">>", "Bitwise shift right", Modifier.weight(1f)) { onOperator(BitwiseOp.SHR) }
             }
 
             // Hex + Actions rows
@@ -178,6 +178,7 @@ fun ProgrammerScreen(
                     onClick = onClear,
                     modifier = Modifier.weight(1f),
                     fontSize = 14.sp,
+                    contentDesc = "All Clear",
                     isCompact = true
                 )
                 CalculatorButton(
@@ -187,6 +188,7 @@ fun ProgrammerScreen(
                     onClick = onBackspace,
                     modifier = Modifier.weight(1f),
                     fontSize = 14.sp,
+                    contentDesc = "Delete digit",
                     isCompact = true
                 )
                 CalculatorButton(
@@ -196,6 +198,7 @@ fun ProgrammerScreen(
                     onClick = { onOperator(BitwiseOp.DIV) },
                     modifier = Modifier.weight(1f),
                     fontSize = 18.sp,
+                    contentDesc = "Divide",
                     isCompact = true
                 )
             }
@@ -212,6 +215,7 @@ fun ProgrammerScreen(
                     onClick = { onOperator(BitwiseOp.MUL) },
                     modifier = Modifier.weight(1f),
                     fontSize = 18.sp,
+                    contentDesc = "Multiply",
                     isCompact = true
                 )
             }
@@ -228,6 +232,7 @@ fun ProgrammerScreen(
                     onClick = { onOperator(BitwiseOp.SUB) },
                     modifier = Modifier.weight(1f),
                     fontSize = 18.sp,
+                    contentDesc = "Subtract",
                     isCompact = true
                 )
             }
@@ -244,6 +249,7 @@ fun ProgrammerScreen(
                     onClick = { onOperator(BitwiseOp.ADD) },
                     modifier = Modifier.weight(1f),
                     fontSize = 18.sp,
+                    contentDesc = "Add",
                     isCompact = true
                 )
             }
@@ -257,6 +263,7 @@ fun ProgrammerScreen(
                     onClick = onToggleSign,
                     modifier = Modifier.weight(1f),
                     fontSize = 16.sp,
+                    contentDesc = "Toggle Sign",
                     isCompact = true
                 )
                 HexDigitKey("0", state.activeBase, Modifier.weight(2f), onDigit)
@@ -267,6 +274,7 @@ fun ProgrammerScreen(
                     onClick = onEquals,
                     modifier = Modifier.weight(1f),
                     fontSize = 20.sp,
+                    contentDesc = "Equals",
                     isCompact = true
                 )
             }
@@ -279,6 +287,7 @@ fun ProgrammerScreen(
 @Composable
 private fun BitwiseKey(
     label: String,
+    contentDesc: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -290,6 +299,7 @@ private fun BitwiseKey(
         onClick = onClick,
         modifier = modifier,
         fontSize = 12.sp,
+        contentDesc = contentDesc,
         isCompact = true
     )
 }
@@ -305,8 +315,8 @@ private fun HexDigitKey(
     val enabled = ProgrammerEngine.isValidDigitForBase(digit[0], activeBase)
     CalculatorButton(
         text = digit,
-        backgroundColor = if (enabled) colors.numberKeyBg else colors.surfaceContainer,
-        textColor = if (enabled) colors.numberKeyText else colors.displaySecondaryText.copy(alpha = 0.35f),
+        backgroundColor = if (enabled) colors.numKeyBg else colors.surfaceContainer,
+        textColor = if (enabled) colors.numKeyText else colors.displaySecondaryText.copy(alpha = 0.35f),
         onClick = { if (enabled) onDigit(digit) },
         modifier = modifier,
         fontSize = 17.sp,

@@ -97,7 +97,9 @@ data class HistoryItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val expression: String,
     val result: String,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val isPinned: Boolean = false,
+    val note: String = ""
 )
 
 
@@ -112,19 +114,27 @@ data class ProgrammerState(
 )
 
 enum class PracticalToolTab(val label: String) {
-    DISCOUNT_VAT("Discount & VAT"),
-    SPLIT_BILL("Split Bill")
+    DISCOUNT_VAT("Discount"),
+    SPLIT_BILL("Split Bill"),
+    DATE_DIFF("Date Diff")
 }
 
 data class PracticalToolsState(
     val activeTab: PracticalToolTab = PracticalToolTab.DISCOUNT_VAT,
     val priceInput: String = "1000",
     val discountPercent: Double = 10.0,
+    val extraDiscountPercent: Double = 0.0,
     val vatPercent: Double = 7.0,
     val isVatInclusive: Boolean = false,
     val billInput: String = "1000",
     val tipPercent: Double = 0.0,
-    val peopleCount: Int = 2
+    val peopleCount: Int = 2,
+    val startDateMillisUtc: Long = com.example.calculator.engine.PracticalToolsEngine.todayUtcMillis(),
+    val endDateMillisUtc: Long = com.example.calculator.engine.PracticalToolsEngine.addDaysToDate(
+        com.example.calculator.engine.PracticalToolsEngine.todayUtcMillis(),
+        30
+    ),
+    val dateOffsetDaysInput: String = "30"
 )
 
 data class CalculatorUiState(

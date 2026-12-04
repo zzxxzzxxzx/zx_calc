@@ -315,15 +315,13 @@ fun UnitConverterScreen(
                         } else {
                             IconButton(
                                 onClick = onRefreshCurrency,
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .testTag("btn_refresh_currency")
+                                modifier = Modifier.testTag("btn_refresh_currency")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
                                     contentDescription = "Refresh currency rates",
                                     tint = colors.accent,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -390,10 +388,13 @@ private fun ConversionUnitCard(
                     fontFamily = Outfit,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.8.sp
+                    letterSpacing = 0.8.sp,
+                    maxLines = 1
                 )
 
-                Box {
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Box(modifier = Modifier.weight(1f, fill = false)) {
                     Surface(
                         onClick = { isDropdownOpen = true },
                         shape = RoundedCornerShape(10.dp),
@@ -411,7 +412,8 @@ private fun ConversionUnitCard(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(

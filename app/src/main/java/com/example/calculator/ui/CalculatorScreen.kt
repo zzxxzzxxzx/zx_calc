@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.calculator.model.AppMode
@@ -81,6 +82,9 @@ fun CalculatorScreen(
                     historyList = uiState.history,
                     onSelectHistoryItem = { item, useRes -> viewModel.onHistoryItemClick(item, useRes, replaceExpression = false) },
                     onReplaceHistoryItem = { item, useRes -> viewModel.onHistoryItemClick(item, useRes, replaceExpression = true) },
+                    onTogglePin = viewModel::togglePinHistoryItem,
+                    onUpdateNote = viewModel::updateHistoryNote,
+                    onClearUnpinnedHistory = viewModel::onClearUnpinnedHistory,
                     onClearHistory = viewModel::onClearHistory,
                     onBack = { viewModel.navigateTo(AppScreen.MAIN) }
                 )
@@ -178,7 +182,9 @@ private fun MainCalculatorScaffold(
                             fontFamily = Outfit,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.1.sp
+                            letterSpacing = 1.1.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = when (uiState.appMode) {
@@ -192,7 +198,9 @@ private fun MainCalculatorScaffold(
                             fontFamily = Outfit,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.2.sp
+                            letterSpacing = 1.2.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Surface(
@@ -305,11 +313,11 @@ private fun MainCalculatorScaffold(
                             color = if (selected) colors.accent else colors.surfaceContainer,
                             border = if (selected) null else BorderStroke(1.dp, colors.divider.copy(alpha = 0.6f)),
                             modifier = Modifier
-                                .height(42.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("tab_${mode.name.lowercase()}")
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -318,7 +326,8 @@ private fun MainCalculatorScaffold(
                                     color = if (selected) MaterialTheme.colorScheme.onPrimary else colors.displaySecondaryText,
                                     fontSize = 13.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -448,11 +457,16 @@ private fun MainCalculatorScaffold(
                             onSelectTab = viewModel::selectPracticalToolTab,
                             onPriceChange = viewModel::setToolsPriceInput,
                             onDiscountChange = viewModel::setToolsDiscountPercent,
+                            onExtraDiscountChange = viewModel::setToolsExtraDiscountPercent,
                             onVatChange = viewModel::setToolsVatPercent,
                             onVatInclusiveChange = viewModel::setToolsVatInclusive,
                             onBillChange = viewModel::setToolsBillInput,
                             onTipChange = viewModel::setToolsTipPercent,
                             onPeopleChange = viewModel::setToolsPeopleCount,
+                            onStartDateChange = viewModel::setToolsStartDate,
+                            onEndDateChange = viewModel::setToolsEndDate,
+                            onSwapDates = viewModel::swapToolsDates,
+                            onDateOffsetInputChange = viewModel::setToolsDateOffsetInput,
                             onSendToCalculator = viewModel::sendToolsValueToCalculator,
                             modifier = Modifier
                                 .fillMaxWidth()

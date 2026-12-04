@@ -69,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.calculator.model.AngleMode
 import com.example.calculator.model.AppColorTheme
 import com.example.calculator.model.DarkModeOption
@@ -343,7 +344,9 @@ fun SettingsScreen(
                                         Text(
                                             text = mode.name,
                                             fontFamily = Outfit,
-                                            fontSize = 12.sp
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -476,7 +479,7 @@ fun SettingsScreen(
                         },
                         supportingContent = {
                             Text(
-                                text = "Version 1.0 • Material 3 Expressive UI",
+                                text = "Version ${BuildConfig.VERSION_NAME} • Material 3",
                                 fontFamily = Outfit,
                                 color = colors.displaySecondaryText
                             )

@@ -1,6 +1,5 @@
 package com.example.calculator.data
 
-import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
@@ -34,6 +33,10 @@ object CurrencyRepository {
 
     private val rates = ConcurrentHashMap<String, Double>(defaultRates)
 
+    private val dateRegex = Regex(""""date"\s*:\s*"([^"]*)"""")
+    private val ratesBlockRegex = Regex(""""rates"\s*:\s*\{([^}]*)\}""")
+    private val rateEntryRegex = Regex(""""([A-Za-z0-9_]+)"\s*:\s*([+-]?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)""")
+
     @Volatile
     var lastUpdatedDate: String? = null
         private set
@@ -45,13 +48,11 @@ object CurrencyRepository {
     fun loadFromCache(cacheJson: String?): String {
         if (cacheJson.isNullOrBlank()) return "Offline rates"
         return try {
-            val root = JSONObject(cacheJson)
-            val date = root.optString("date", "")
-            val ratesObj = root.optJSONObject("rates") ?: return "Offline rates"
-            val keys = ratesObj.keys()
-            while (keys.hasNext()) {
-                val k = keys.next()
-                val v = ratesObj.optDouble(k, -1.0)
+            val parsed = parseRatesPayload(cacheJson) ?: return "Offline rates"
+            val (date, parsedRates) = parsed
+            if (parsedRates.isEmpty()) return "Offline rates"
+
+            parsedRates.forEach { (k, v) ->
                 if (v > 0.0) {
                     rates[k] = v
                 }
@@ -69,12 +70,11 @@ object CurrencyRepository {
     }
 
     fun exportCacheJson(): String {
-        val root = JSONObject()
-        root.put("date", lastUpdatedDate ?: "")
-        val ratesObj = JSONObject()
-        rates.forEach { (k, v) -> ratesObj.put(k, v) }
-        root.put("rates", ratesObj)
-        return root.toString()
+        val safeDate = (lastUpdatedDate ?: "").replace("\"", "")
+        val entries = rates.entries.joinToString(",") { (k, v) ->
+            "\"${k.replace("\"", "")}\":$v"
+        }
+        return """{"date":"$safeDate","rates":{$entries}}"""
     }
 
     fun fetchLiveRates(): CurrencySyncResult {
@@ -90,16 +90,15 @@ object CurrencyRepository {
                 return CurrencySyncResult(false, lastUpdatedDate?.let { "Cached: $it" } ?: "Offline rates")
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
-            val date = json.optString("date", "")
-            val ratesObj = json.optJSONObject("rates")
+            val parsed = parseRatesPayload(body)
                 ?: return CurrencySyncResult(false, lastUpdatedDate?.let { "Cached: $it" } ?: "Offline rates")
+            val (date, parsedRates) = parsed
+            if (parsedRates.isEmpty()) {
+                return CurrencySyncResult(false, lastUpdatedDate?.let { "Cached: $it" } ?: "Offline rates")
+            }
 
             rates["USD"] = 1.0
-            val keys = ratesObj.keys()
-            while (keys.hasNext()) {
-                val k = keys.next()
-                val v = ratesObj.optDouble(k, -1.0)
+            parsedRates.forEach { (k, v) ->
                 if (v > 0.0) {
                     rates[k] = v
                 }
@@ -115,5 +114,19 @@ object CurrencyRepository {
         } finally {
             conn?.disconnect()
         }
+    }
+
+    private fun parseRatesPayload(json: String): Pair<String, Map<String, Double>>? {
+        val ratesMatch = ratesBlockRegex.find(json) ?: return null
+        val date = dateRegex.find(json)?.groupValues?.getOrNull(1) ?: ""
+        val parsedRates = mutableMapOf<String, Double>()
+        rateEntryRegex.findAll(ratesMatch.groupValues[1]).forEach { match ->
+            val code = match.groupValues[1]
+            val value = match.groupValues[2].toDoubleOrNull()
+            if (value != null && value > 0.0) {
+                parsedRates[code] = value
+            }
+        }
+        return date to parsedRates
     }
 }

@@ -34,9 +34,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -94,11 +97,14 @@ fun CalculatorDisplay(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(32.dp),
+                .heightIn(min = 36.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -159,6 +165,7 @@ fun CalculatorDisplay(
                         color = colors.surfaceContainerHigh,
                         modifier = Modifier
                             .clickable { onInsertAns() }
+                            .semantics { contentDescription = "Insert last answer $lastAnswer" }
                             .testTag("btn_insert_ans")
                     ) {
                         Text(
@@ -239,7 +246,7 @@ fun CalculatorDisplay(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (isCompact) 38.dp else 52.dp),
+                    .heightIn(min = if (isCompact) 38.dp else 52.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
                 if (isError) {

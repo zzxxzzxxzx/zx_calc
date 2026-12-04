@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">zx_calc</string>
+    <string name="widget_description">Quick Material You home screen calculator for ZX Calc</string>
 </resources>
