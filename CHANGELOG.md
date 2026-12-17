@@ -8,7 +8,7 @@
 
 ---
 
-## [1.3.0] - 2026-12-17 (`versionCode: 4`)
+## [1.3.0] - 2026-12-17 (`versionCode: 9`)
 
 ### Added
 - **Material 3 Expressive Animations (`ZxMotion`, `CalculatorButton`, `CalculatorDisplay`, `Theme.kt`)**
