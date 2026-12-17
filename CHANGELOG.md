@@ -8,6 +8,22 @@
 
 ---
 
+## [1.3.0] - 2026-12-17 (`versionCode: 4`)
+
+### Added
+- **Material 3 Expressive Animations (`ZxMotion`, `CalculatorButton`, `CalculatorDisplay`, `Theme.kt`)**
+  - เพิ่ม spring motion tokens, ปุ่มเปลี่ยนทรงแบบ shape morphing, rolling number ticker, error shake และอนิเมชันสลับสีธีม/หน้าจอ
+- **โหมดโปรแกรมเมอร์ (`ProgrammerScreen`, `ProgrammerEngine`)**
+  - รองรับเลขฐาน `HEX / DEC / OCT / BIN`, ขนาดบิต `8 / 16 / 32 / 64-bit` และ Bitwise (`AND`, `OR`, `XOR`, `NOT`, `<<`, `>>`)
+- **โหมดเครื่องมือประจำวัน (`EverydayScreen`, `EverydayEngine`)**
+  - คำนวณ VAT 7%, ส่วนลด, หารบิลพร้อมทิป, ผ่อนชำระ/ดอกเบี้ย และนับจำนวนวัน (Date Diff)
+- **ตัวแปลงสกุลเงินและหน่วยที่ดินไทย (`UnitConverterModels`, `CurrencyRateRepository`)**
+  - เพิ่มหมวด Currency ดึงอัตราแลกเปลี่ยนออนไลน์พร้อมแคชออฟไลน์ และเพิ่มหน่วย `ไร่ / งาน / ตร.วา`
+- **อัปเกรดเครื่องคิดเลข ประวัติ และฟีเจอร์ Android**
+  - ใช้ `BigDecimal` สำหรับคำนวณพื้นฐาน, รองรับ Cursor Editing และ Paste
+  - หน้าประวัติรองรับค้นหา, ปักหมุด, แนบโน้ต และปัดเพื่อลบทีละรายการ
+  - รองรับเลย์เอาต์แนวนอน/แท็บเล็ตอัตโนมัติ, Home Screen Widget, Quick Settings Tile, Jetpack DataStore และเปิด R8 Minify
+
 ## [1.1.0] - 2026-12-03 (`versionCode: 3`)
 
 ### Changes
