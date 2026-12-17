@@ -2,7 +2,7 @@
 
 A modern Android calculator app built with **Kotlin**, **Jetpack Compose**, and **Material 3 Expressive Motion**.
 
-- **Current Version:** `v1.3.0` (`versionCode: 9`)
+- **Current Version:** `v1.4.0` (`versionCode: 11`)
 - **Min SDK:** Android 7.0 (API 24) · **Target / Compile SDK:** API 36
 - **Repository:** [zzxxzzxxzx/zx_calc](https://github.com/zzxxzzxxzx/zx_calc)
 
@@ -57,7 +57,7 @@ A modern Android calculator app built with **Kotlin**, **Jetpack Compose**, and 
 - **UI:** Jetpack Compose + Material 3 (`androidx.compose.material3`)
 - **State & Storage:** MVVM (`StateFlow`), Coroutines, Jetpack DataStore Preferences
 - **Testing:** JUnit 4, Robolectric, Compose UI Test
-- **CI/CD:** GitHub Actions (`.github/workflows/android-apk.yml`) — runs unit tests, builds Debug APK, and publishes to GitHub Releases
+- **CI/CD:** GitHub Actions (`.github/workflows/android-apk.yml` for Debug Pre-releases on `main`, `.github/workflows/release-apk.yml` for Stable Release APKs on `v*` tags)
 
 ---
 

@@ -1,0 +1,195 @@
+name: Android Stable Release
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "!*-debug"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag name (optional; defaults to v<versionName> from app/build.gradle.kts)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-release-apk:
+    name: Build & Publish Stable Release APK
+    if: github.event_name == 'workflow_dispatch' || !endsWith(github.ref_name, '-debug')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version and release notes
+        id: release_meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          python3 - << 'PYEOF'
+          import os, re, subprocess
+
+          gradle_path = "app/build.gradle.kts"
+          with open(gradle_path, "r", encoding="utf-8") as f:
+              gradle_text = f.read()
+
+          m_name = re.search(r'versionName\s*=\s*"([^"]+)"', gradle_text)
+          m_code = re.search(r'versionCode\s*=\s*(\d+)', gradle_text)
+          version_name = m_name.group(1) if m_name else "1.0.0"
+          version_code = m_code.group(1) if m_code else "1"
+
+          ref_type = os.environ.get("REF_TYPE", "")
+          ref_name = os.environ.get("REF_NAME", "")
+          input_tag = os.environ.get("INPUT_TAG", "").strip()
+
+          if ref_type == "tag" and ref_name:
+              tag = ref_name
+          elif input_tag:
+              tag = input_tag
+          else:
+              tag = f"v{version_name}"
+
+          section_body = ""
+          if os.path.exists("CHANGELOG.md"):
+              with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+                  cl = f.read()
+              pattern = rf"(?ms)^## \[{re.escape(version_name)}\][^\n]*\n(.*?)(?=^## \[|\Z)"
+              m_sec = re.search(pattern, cl)
+              if m_sec:
+                  section_body = m_sec.group(1).strip()
+
+          if not section_body:
+              tags = subprocess.check_output(["git", "tag", "--sort=-creatordate"], text=True).splitlines()
+              prev_tags = [t for t in tags if t != tag and not t.endswith("-debug")]
+              rev_range = f"{prev_tags[0]}..HEAD" if prev_tags else "HEAD"
+              commits = subprocess.check_output(
+                  ["git", "log", rev_range, "--no-merges", "--pretty=format:- %s (%h)"],
+                  text=True,
+              ).splitlines()
+              commits = [c for c in commits if "[skip ci]" not in c]
+              section_body = "### Changes\n" + ("\n".join(commits) if commits else "- Stable release")
+
+          sha_short = os.environ.get("COMMIT_SHA", "")[:7]
+          notes = (
+              f"**ZX Calc {tag}** (`versionCode: {version_code}`) · Commit `{sha_short}`\n\n"
+              f"{section_body}\n"
+          )
+          with open("release_notes.txt", "w", encoding="utf-8") as f:
+              f.write(notes)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version_name={version_name}\n")
+              out.write(f"version_code={version_code}\n")
+              out.write(f"tag={tag}\n")
+          PYEOF
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Ensure Gradle wrapper
+        run: |
+          if [ ! -f "./gradlew" ] || [ ! -f "gradle/wrapper/gradle-wrapper.jar" ]; then
+            gradle wrapper --gradle-version 9.3.1
+          fi
+          chmod +x gradlew
+
+      - name: Ensure debug keystore (for unit tests)
+        run: |
+          if [ ! -f "debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Prepare release signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KEYSTORE_FILE="${GITHUB_WORKSPACE}/my-upload-key.jks"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then
+            echo "Using signing keystore from GitHub Secrets."
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KEYSTORE_FILE"
+            echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD}" >> "$GITHUB_ENV"
+          else
+            echo "GitHub signing secrets not configured; generating CI upload keystore."
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_FILE" \
+              -storepass android \
+              -alias upload \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=ZX Calc,O=ZX Calc,C=TH"
+            echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=android" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run unit tests
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Build Release APK (R8)
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zx-calc-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Publish Stable Release to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release_meta.outputs.tag }}
+          VERSION_NAME: ${{ steps.release_meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.release_meta.outputs.version_code }}
+        run: |
+          APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          ASSET_NAME="zx-calc-${TAG}.apk"
+          TITLE="ZX Calc ${TAG} (Build ${VERSION_CODE})"
+          cp "$APK_FILE" "$ASSET_NAME"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET_NAME" --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file release_notes.txt --prerelease=false --latest
+          else
+            gh release create "$TAG" "$ASSET_NAME" \
+              --title "$TITLE" \
+              --notes-file release_notes.txt \
+              --latest
+          fi

@@ -8,6 +8,23 @@
 
 ---
 
+## [1.4.0] - 2026-12-17 (`versionCode: 11`)
+
+### Changed & Improved
+- **ปรับจูน Material 3 Expressive Animations ให้ลื่นไหลขึ้น (`ZxMotion`, `CalculatorButton`, `Theme`)**
+  - เปลี่ยนการสเกลปุ่มเป็น GPU-accelerated `graphicsLayer` ลด overhead จาก relayout/recomposition
+  - ปรับค่า spring stiffness / damping และ duration ให้ตอบสนองคมขึ้น รองรับหน้าจอ 60/90/120Hz
+- **เพิ่มความคมชัดของสีและ UI Contrast (`Color`, `Theme`, `EverydayScreen`)**
+  - ปรับคอนทราสต์สีตัวอักษร ปุ่ม และพื้นผิวให้ชัดเจนขึ้นทุกโหมดธีม
+- **ลบค่าตัวอย่างที่ hardcode ออก (`CalculatorModels`, `UnitConverterModels`, `EverydayScreen`)**
+  - ช่องกรอกในโหมด Everyday (VAT, ส่วนลด, หารบิล, ผ่อนชำระ) เริ่มต้นเป็นค่าว่างพร้อม placeholder และ Date Diff ใช้วันที่ปัจจุบันอัตโนมัติ
+  - ตัวแปลงหน่วยเริ่มต้นที่ค่า `0` แทนค่าตัวอย่างที่ fix ไว้
+- **เพิ่มระบบออก Stable Release APK อัตโนมัติ (`.github/workflows/release-apk.yml`)**
+  - รัน Unit Tests และ build Release APK (เปิด R8 minification) พร้อมเผยแพร่ GitHub Release แบบ Stable เมื่อ push tag `v*`
+
+### Fixed
+- แก้ receiver scope ของ `AnimatedVisibility` ใน `CalculatorDisplay` และปรับ animated properties ใน `Theme.kt`
+
 ## [1.3.1] - 2026-12-17 (`versionCode: 10`)
 
 ### Changes

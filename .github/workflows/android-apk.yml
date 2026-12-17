@@ -12,6 +12,7 @@ permissions:
 jobs:
   build-debug-apk:
     name: Build Debug APK
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'chore(release):')
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -39,7 +40,8 @@ jobs:
 
           tags = subprocess.check_output(["git", "tag", "--sort=-creatordate"], text=True).splitlines()
           manual_tag = f"v{old_name}-debug"
-          already_released = manual_tag in tags
+          stable_tag = f"v{old_name}"
+          already_released = (manual_tag in tags) or (stable_tag in tags)
 
           last_msg = subprocess.check_output(["git", "log", "-1", "--pretty=%s"], text=True).strip()
 
