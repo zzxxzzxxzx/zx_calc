@@ -8,6 +8,14 @@
 
 ---
 
+## [1.3.1] - 2026-12-17 (`versionCode: 10`)
+
+### Changes
+- chore: set versionCode to 9 for v1.3.0 (dfcf66d)
+- ci: respect manual version bumps and skip duplicate CHANGELOG entries (24ca9eb)
+- chore: bump version to v1.3.0 (versionCode 4) (afa0f13)
+- feat: add M3 expressive animations, programmer & everyday modes, currency, BigDecimal, DataStore, widget & QS tile (d5b998d)
+
 ## [1.3.0] - 2026-12-17 (`versionCode: 9`)
 
 ### Added
