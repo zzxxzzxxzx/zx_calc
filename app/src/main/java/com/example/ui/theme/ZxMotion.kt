@@ -19,90 +19,88 @@ import androidx.compose.ui.unit.IntOffset
 
 /**
  * Centralized Material 3 Expressive Motion Tokens for ZX Calc.
- * Mirrors M3 spatial & effects spring physics for cohesive, fluid transitions.
+ * Tuned for crisp, zero-lag 60/90/120Hz frame pacing.
  */
 object ZxMotion {
 
-    // Spatial springs (movement, scale, shape morphing)
+    // Snappy spatial springs (movement, scale, shape morphing)
     fun <T> fastSpatialSpring() = spring<T>(
-        dampingRatio = 0.65f,
-        stiffness = 700f
+        dampingRatio = 0.78f,
+        stiffness = 900f
     )
 
     fun <T> defaultSpatialSpring() = spring<T>(
-        dampingRatio = 0.72f,
-        stiffness = 420f
-    )
-
-    fun <T> bouncySpring() = spring<T>(
-        dampingRatio = 0.52f,
+        dampingRatio = 0.82f,
         stiffness = 560f
     )
 
+    fun <T> bouncySpring() = spring<T>(
+        dampingRatio = 0.68f,
+        stiffness = 680f
+    )
+
     fun <T> keyPressSpring() = spring<T>(
-        dampingRatio = 0.58f,
-        stiffness = 950f
+        dampingRatio = 0.72f,
+        stiffness = 1200f
     )
 
     // Effects springs (color, alpha)
     val colorSpring = spring<Color>(
         dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = 380f
+        stiffness = 520f
     )
 
-    // Emphasized easing specs
     val emphasizedEnter = tween<Float>(
-        durationMillis = 280,
+        durationMillis = 220,
         easing = FastOutSlowInEasing
     )
 
     val emphasizedExit = tween<Float>(
-        durationMillis = 190,
+        durationMillis = 150,
         easing = FastOutSlowInEasing
     )
 
     val offsetSpring = spring<IntOffset>(
-        dampingRatio = 0.78f,
-        stiffness = 480f
+        dampingRatio = 0.85f,
+        stiffness = 640f
     )
 
     /** Shared-axis horizontal transition for top-level screens (MAIN <-> HISTORY / SETTINGS). */
     fun screenTransition(forward: Boolean): ContentTransform {
-        val slideOffset = { fullWidth: Int -> if (forward) fullWidth / 5 else -fullWidth / 5 }
-        val exitOffset = { fullWidth: Int -> if (forward) -fullWidth / 6 else fullWidth / 6 }
+        val slideOffset = { fullWidth: Int -> if (forward) fullWidth / 6 else -fullWidth / 6 }
+        val exitOffset = { fullWidth: Int -> if (forward) -fullWidth / 7 else fullWidth / 7 }
         return (slideInHorizontally(animationSpec = offsetSpring, initialOffsetX = slideOffset) +
             fadeIn(animationSpec = emphasizedEnter) +
-            scaleIn(initialScale = 0.96f, animationSpec = defaultSpatialSpring())) togetherWith
+            scaleIn(initialScale = 0.97f, animationSpec = defaultSpatialSpring())) togetherWith
             (slideOutHorizontally(animationSpec = offsetSpring, targetOffsetX = exitOffset) +
                 fadeOut(animationSpec = emphasizedExit) +
-                scaleOut(targetScale = 0.97f, animationSpec = defaultSpatialSpring()))
+                scaleOut(targetScale = 0.98f, animationSpec = defaultSpatialSpring()))
     }
 
-    /** Directional slide + scale transition between Calculator / Scientific / Converter / Programmer / Everyday modes. */
+    /** Directional slide + fade transition between modes. */
     fun modeTransition(direction: Int): ContentTransform {
         return (slideInHorizontally(
             animationSpec = offsetSpring,
-            initialOffsetX = { fullWidth -> direction * (fullWidth / 4) }
-        ) + fadeIn(animationSpec = tween(220)) +
-            scaleIn(initialScale = 0.97f, animationSpec = defaultSpatialSpring())) togetherWith
+            initialOffsetX = { fullWidth -> direction * (fullWidth / 5) }
+        ) + fadeIn(animationSpec = tween(180)) +
+            scaleIn(initialScale = 0.98f, animationSpec = defaultSpatialSpring())) togetherWith
             (slideOutHorizontally(
                 animationSpec = offsetSpring,
-                targetOffsetX = { fullWidth -> -direction * (fullWidth / 5) }
-            ) + fadeOut(animationSpec = tween(160)) +
-                scaleOut(targetScale = 0.97f, animationSpec = defaultSpatialSpring()))
+                targetOffsetX = { fullWidth -> -direction * (fullWidth / 6) }
+            ) + fadeOut(animationSpec = tween(130)) +
+                scaleOut(targetScale = 0.98f, animationSpec = defaultSpatialSpring()))
     }
 
-    /** Vertical rolling ticker transition for numeric outputs & previews. */
+    /** Fast vertical rolling ticker transition for numeric outputs & previews. */
     fun numberTickerTransition(up: Boolean = true): ContentTransform {
         val dir = if (up) 1 else -1
         return (slideInVertically(
-            animationSpec = spring(dampingRatio = 0.72f, stiffness = 620f),
-            initialOffsetY = { h -> dir * h / 2 }
-        ) + fadeIn(animationSpec = tween(160)) +
-            scaleIn(initialScale = 0.94f, animationSpec = fastSpatialSpring())) togetherWith
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 820f),
+            initialOffsetY = { h -> dir * h / 3 }
+        ) + fadeIn(animationSpec = tween(120))) togetherWith
             (slideOutVertically(
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = 680f),
-                targetOffsetY = { h -> -dir * h / 2 }
-            ) + fadeOut(animationSpec = tween(110)))
+                animationSpec = spring(dampingRatio = 0.9f, stiffness = 900f),
+                targetOffsetY = { h -> -dir * h / 3 }
+            ) + fadeOut(animationSpec = tween(90)))
     }
 }

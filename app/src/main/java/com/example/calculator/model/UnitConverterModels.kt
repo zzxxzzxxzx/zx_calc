@@ -180,10 +180,10 @@ object DefaultCurrencyRates {
 
 data class ConverterState(
     val category: ConversionCategory = ConversionCategory.LENGTH,
-    val fromUnit: UnitDefinition = ConversionCategory.LENGTH.units[0], // Meter
-    val toUnit: UnitDefinition = ConversionCategory.LENGTH.units[1],   // Kilometer
-    val inputValue: String = "1",
-    val convertedValue: String = "0.001",
+    val fromUnit: UnitDefinition = ConversionCategory.LENGTH.units[0],
+    val toUnit: UnitDefinition = ConversionCategory.LENGTH.units[1],
+    val inputValue: String = "0",
+    val convertedValue: String = "0",
     val currencyRates: Map<String, Double> = DefaultCurrencyRates.rates,
     val currencyLastUpdated: String? = null,
     val isLoadingRates: Boolean = false

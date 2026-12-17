@@ -1,6 +1,7 @@
 package com.example.calculator.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +36,7 @@ import com.example.calculator.model.EverydaySubMode
 import com.example.ui.theme.LocalCalculatorColors
 import com.example.ui.theme.Outfit
 import com.example.ui.theme.ZxMotion
+import java.util.Currency
 import java.util.Locale
 
 @Composable
@@ -44,6 +47,9 @@ fun EverydayScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalCalculatorColors.current
+    val currencySymbol = remember {
+        runCatching { Currency.getInstance(Locale.getDefault()).symbol }.getOrDefault("")
+    }
 
     Column(
         modifier = modifier
@@ -76,9 +82,9 @@ fun EverydayScreen(
                         selectedContainerColor = colors.equalsKeyBg,
                         selectedLabelColor = colors.equalsKeyText,
                         containerColor = colors.surfaceContainer,
-                        labelColor = colors.displaySecondaryText
+                        labelColor = colors.displayText
                     ),
-                    border = null,
+                    border = if (selected) null else BorderStroke(1.dp, colors.divider),
                     shape = RoundedCornerShape(12.dp)
                 )
             }
@@ -91,13 +97,20 @@ fun EverydayScreen(
         ) { subMode ->
             when (subMode) {
                 EverydaySubMode.VAT -> {
-                    val res = EverydayEngine.calculateVat(state.vatAmount, state.vatRate, state.vatInclusive)
+                    val res = remember(state.vatAmount, state.vatRate, state.vatInclusive) {
+                        EverydayEngine.calculateVat(state.vatAmount, state.vatRate, state.vatInclusive)
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NumericField("Amount (฿)", state.vatAmount) { v -> onUpdateState { it.copy(vatAmount = v) } }
-                        NumericField("VAT Rate (%)", state.vatRate) { v -> onUpdateState { it.copy(vatRate = v) } }
+                        NumericField("Amount ($currencySymbol)", "0", state.vatAmount) { v ->
+                            onUpdateState { it.copy(vatAmount = v) }
+                        }
+                        NumericField("VAT Rate (%)", "Enter rate", state.vatRate) { v ->
+                            onUpdateState { it.copy(vatRate = v) }
+                        }
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = colors.surfaceContainerLow,
+                            color = colors.surfaceContainer,
+                            border = BorderStroke(1.dp, colors.divider),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -116,64 +129,88 @@ fun EverydayScreen(
                         }
                         ResultCard(
                             rows = listOf(
-                                "Before VAT" to "฿${EverydayEngine.formatMoney(res.baseAmount)}",
-                                "VAT (${state.vatRate}%)" to "฿${EverydayEngine.formatMoney(res.vatAmount)}"
+                                "Before VAT" to "$currencySymbol${EverydayEngine.formatMoney(res.baseAmount)}",
+                                "VAT (${state.vatRate.ifBlank { "0" }}%)" to "$currencySymbol${EverydayEngine.formatMoney(res.vatAmount)}"
                             ),
                             highlightLabel = "Total",
-                            highlightValue = "฿${EverydayEngine.formatMoney(res.totalAmount)}"
+                            highlightValue = "$currencySymbol${EverydayEngine.formatMoney(res.totalAmount)}"
                         )
                     }
                 }
 
                 EverydaySubMode.DISCOUNT -> {
-                    val res = EverydayEngine.calculateDiscount(state.discountPrice, state.discountPercent)
+                    val res = remember(state.discountPrice, state.discountPercent) {
+                        EverydayEngine.calculateDiscount(state.discountPrice, state.discountPercent)
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NumericField("Original Price (฿)", state.discountPrice) { v -> onUpdateState { it.copy(discountPrice = v) } }
-                        NumericField("Discount (%)", state.discountPercent) { v -> onUpdateState { it.copy(discountPercent = v) } }
+                        NumericField("Original Price ($currencySymbol)", "0", state.discountPrice) { v ->
+                            onUpdateState { it.copy(discountPrice = v) }
+                        }
+                        NumericField("Discount (%)", "0", state.discountPercent) { v ->
+                            onUpdateState { it.copy(discountPercent = v) }
+                        }
                         ResultCard(
-                            rows = listOf("You save" to "฿${EverydayEngine.formatMoney(res.savedAmount)}"),
+                            rows = listOf("You save" to "$currencySymbol${EverydayEngine.formatMoney(res.savedAmount)}"),
                             highlightLabel = "Final Price",
-                            highlightValue = "฿${EverydayEngine.formatMoney(res.finalPrice)}"
+                            highlightValue = "$currencySymbol${EverydayEngine.formatMoney(res.finalPrice)}"
                         )
                     }
                 }
 
                 EverydaySubMode.SPLIT -> {
-                    val res = EverydayEngine.calculateBillSplit(state.splitTotal, state.splitPeople, state.splitTipPercent)
+                    val res = remember(state.splitTotal, state.splitPeople, state.splitTipPercent) {
+                        EverydayEngine.calculateBillSplit(state.splitTotal, state.splitPeople, state.splitTipPercent)
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NumericField("Bill Total (฿)", state.splitTotal) { v -> onUpdateState { it.copy(splitTotal = v) } }
-                        NumericField("Number of People", state.splitPeople) { v -> onUpdateState { it.copy(splitPeople = v) } }
-                        NumericField("Tip / Service (%)", state.splitTipPercent) { v -> onUpdateState { it.copy(splitTipPercent = v) } }
+                        NumericField("Bill Total ($currencySymbol)", "0", state.splitTotal) { v ->
+                            onUpdateState { it.copy(splitTotal = v) }
+                        }
+                        NumericField("Number of People", "1", state.splitPeople) { v ->
+                            onUpdateState { it.copy(splitPeople = v) }
+                        }
+                        NumericField("Tip / Service (%)", "0", state.splitTipPercent) { v ->
+                            onUpdateState { it.copy(splitTipPercent = v) }
+                        }
                         ResultCard(
                             rows = listOf(
-                                "Tip / Service" to "฿${EverydayEngine.formatMoney(res.tipAmount)}",
-                                "Grand Total" to "฿${EverydayEngine.formatMoney(res.grandTotal)}"
+                                "Tip / Service" to "$currencySymbol${EverydayEngine.formatMoney(res.tipAmount)}",
+                                "Grand Total" to "$currencySymbol${EverydayEngine.formatMoney(res.grandTotal)}"
                             ),
                             highlightLabel = "Per Person",
-                            highlightValue = "฿${EverydayEngine.formatMoney(res.perPerson)}"
+                            highlightValue = "$currencySymbol${EverydayEngine.formatMoney(res.perPerson)}"
                         )
                     }
                 }
 
                 EverydaySubMode.LOAN -> {
-                    val res = EverydayEngine.calculateLoan(state.loanPrincipal, state.loanAnnualRate, state.loanMonths)
+                    val res = remember(state.loanPrincipal, state.loanAnnualRate, state.loanMonths) {
+                        EverydayEngine.calculateLoan(state.loanPrincipal, state.loanAnnualRate, state.loanMonths)
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NumericField("Loan Principal (฿)", state.loanPrincipal) { v -> onUpdateState { it.copy(loanPrincipal = v) } }
-                        NumericField("Annual Interest (%)", state.loanAnnualRate) { v -> onUpdateState { it.copy(loanAnnualRate = v) } }
-                        NumericField("Months", state.loanMonths) { v -> onUpdateState { it.copy(loanMonths = v) } }
+                        NumericField("Loan Principal ($currencySymbol)", "0", state.loanPrincipal) { v ->
+                            onUpdateState { it.copy(loanPrincipal = v) }
+                        }
+                        NumericField("Annual Interest (%)", "0", state.loanAnnualRate) { v ->
+                            onUpdateState { it.copy(loanAnnualRate = v) }
+                        }
+                        NumericField("Months", "12", state.loanMonths) { v ->
+                            onUpdateState { it.copy(loanMonths = v) }
+                        }
                         ResultCard(
                             rows = listOf(
-                                "Total Interest" to "฿${EverydayEngine.formatMoney(res.totalInterest)}",
-                                "Total Payment" to "฿${EverydayEngine.formatMoney(res.totalPayment)}"
+                                "Total Interest" to "$currencySymbol${EverydayEngine.formatMoney(res.totalInterest)}",
+                                "Total Payment" to "$currencySymbol${EverydayEngine.formatMoney(res.totalPayment)}"
                             ),
                             highlightLabel = "Monthly Payment",
-                            highlightValue = "฿${EverydayEngine.formatMoney(res.monthlyPayment)}"
+                            highlightValue = "$currencySymbol${EverydayEngine.formatMoney(res.monthlyPayment)}"
                         )
                     }
                 }
 
                 EverydaySubMode.DATE -> {
-                    val res = EverydayEngine.calculateDateDiff(state.startDateIso, state.endDateIso)
+                    val res = remember(state.startDateIso, state.endDateIso) {
+                        EverydayEngine.calculateDateDiff(state.startDateIso, state.endDateIso)
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(
                             value = state.startDateIso,
@@ -215,13 +252,19 @@ fun EverydayScreen(
 }
 
 @Composable
-private fun NumericField(label: String, value: String, onValueChange: (String) -> Unit) {
+private fun NumericField(
+    label: String,
+    placeholder: String,
+    value: String,
+    onValueChange: (String) -> Unit
+) {
     OutlinedTextField(
         value = value,
         onValueChange = { raw ->
             if (raw.all { it.isDigit() || it == '.' }) onValueChange(raw)
         },
         label = { Text(label, fontFamily = Outfit) },
+        placeholder = { Text(placeholder, fontFamily = Outfit) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         shape = RoundedCornerShape(14.dp),
@@ -238,7 +281,8 @@ private fun ResultCard(
     val colors = LocalCalculatorColors.current
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = colors.surfaceContainerLow,
+        color = colors.surfaceContainer,
+        border = BorderStroke(1.dp, colors.divider),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -254,7 +298,7 @@ private fun ResultCard(
                         transitionSpec = { ZxMotion.numberTickerTransition(up = true) },
                         label = "everyday_row_$label"
                     ) { txt ->
-                        Text(txt, fontFamily = Outfit, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = colors.displayText)
+                        Text(txt, fontFamily = Outfit, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colors.displayText)
                     }
                 }
             }

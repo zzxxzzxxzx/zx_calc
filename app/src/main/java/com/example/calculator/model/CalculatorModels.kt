@@ -131,26 +131,30 @@ data class ProgrammerState(
     val resetOnNextDigit: Boolean = false
 )
 
+private fun todayIso(): String {
+    return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+}
+
 data class EverydayState(
     val subMode: EverydaySubMode = EverydaySubMode.VAT,
-    // VAT
-    val vatAmount: String = "1000",
-    val vatRate: String = "7",
+    // VAT (no hardcoded sample values; empty by default)
+    val vatAmount: String = "",
+    val vatRate: String = "",
     val vatInclusive: Boolean = false,
     // Discount
-    val discountPrice: String = "1290",
-    val discountPercent: String = "20",
+    val discountPrice: String = "",
+    val discountPercent: String = "",
     // Bill Split
-    val splitTotal: String = "1500",
-    val splitPeople: String = "3",
-    val splitTipPercent: String = "10",
+    val splitTotal: String = "",
+    val splitPeople: String = "",
+    val splitTipPercent: String = "",
     // Loan / Installment
-    val loanPrincipal: String = "100000",
-    val loanAnnualRate: String = "4.5",
-    val loanMonths: String = "36",
-    // Date Diff (ISO yyyy-MM-dd)
-    val startDateIso: String = "2026-01-01",
-    val endDateIso: String = "2026-12-31"
+    val loanPrincipal: String = "",
+    val loanAnnualRate: String = "",
+    val loanMonths: String = "",
+    // Date Diff (defaults dynamically to today)
+    val startDateIso: String = todayIso(),
+    val endDateIso: String = todayIso()
 )
 
 data class CalculatorUiState(
