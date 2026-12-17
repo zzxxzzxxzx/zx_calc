@@ -356,7 +356,7 @@ fun CalculatorDisplay(
                     .height(if (isCompact) 40.dp else 54.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                AnimatedVisibility(
+                this@Column.AnimatedVisibility(
                     visible = isError,
                     enter = scaleIn(ZxMotion.bouncySpring()) + fadeIn(),
                     exit = scaleOut() + fadeOut()
@@ -381,7 +381,7 @@ fun CalculatorDisplay(
 
                 if (!isError) {
                     val displayText = evaluatedResult ?: previewResult ?: ""
-                    AnimatedVisibility(
+                    this@Column.AnimatedVisibility(
                         visible = displayText.isNotEmpty(),
                         enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.92f, animationSpec = ZxMotion.fastSpatialSpring()),
                         exit = fadeOut(tween(120))
