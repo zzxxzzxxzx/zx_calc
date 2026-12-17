@@ -20,9 +20,17 @@
 - **ตัวแปลงสกุลเงินและหน่วยที่ดินไทย (`UnitConverterModels`, `CurrencyRateRepository`)**
   - เพิ่มหมวด Currency ดึงอัตราแลกเปลี่ยนออนไลน์พร้อมแคชออฟไลน์ และเพิ่มหน่วย `ไร่ / งาน / ตร.วา`
 - **อัปเกรดเครื่องคิดเลข ประวัติ และฟีเจอร์ Android**
-  - ใช้ `BigDecimal` สำหรับคำนวณพื้นฐาน, รองรับ Cursor Editing และ Paste
+  - ใช้ `BigDecimal` สำหรับคำนวณพื้นฐาน (`+`, `-`, `×`, `÷`, `%`), รองรับ Cursor Editing และ Paste
   - หน้าประวัติรองรับค้นหา, ปักหมุด, แนบโน้ต และปัดเพื่อลบทีละรายการ
-  - รองรับเลย์เอาต์แนวนอน/แท็บเล็ตอัตโนมัติ, Home Screen Widget, Quick Settings Tile, Jetpack DataStore และเปิด R8 Minify
+  - รองรับเลย์เอาต์แนวนอน/แท็บเล็ตอัตโนมัติ (`>= 600dp`), Home Screen Widget (`ZxCalcWidgetProvider`) และ Quick Settings Tile (`ZxCalcTileService`)
+
+### Changed
+- ย้ายการจัดเก็บการตั้งค่า ประวัติ (สูงสุด 200 รายการ) และแคชอัตราแลกเปลี่ยนไปใช้ **Jetpack DataStore Preferences** (`CalculatorPreferences`)
+- เปิด `isMinifyEnabled = true` (R8) ใน release build และเพิ่มสิทธิ์ `INTERNET` สำหรับดึงอัตราแลกเปลี่ยน
+- เพิ่มเอกสาร `README.md` สรุปฟีเจอร์ โครงสร้าง และวิธี build/test ของโปรเจกต์
+
+### Tests
+- เพิ่ม unit tests สำหรับความแม่นยำ `BigDecimal`, หน่วยที่ดินไทย (`ไร่/งาน/ตร.วา`), `ProgrammerEngine` และ `EverydayEngine` (`NewEnginesTest.kt`)
 
 ## [1.1.0] - 2026-12-03 (`versionCode: 3`)
 
