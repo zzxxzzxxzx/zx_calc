@@ -37,28 +37,36 @@ jobs:
           old_name = m_name.group(1) if m_name else "1.0"
           old_code = int(m_code.group(1)) if m_code else 1
 
+          tags = subprocess.check_output(["git", "tag", "--sort=-creatordate"], text=True).splitlines()
+          manual_tag = f"v{old_name}-debug"
+          already_released = manual_tag in tags
+
           last_msg = subprocess.check_output(["git", "log", "-1", "--pretty=%s"], text=True).strip()
-          parts = [int(x) for x in old_name.split(".")]
-          while len(parts) < 3:
-              parts.append(0)
 
-          if re.match(r'^major[:\s(]', last_msg, re.IGNORECASE):
-              new_name = f"{parts[0] + 1}.0.0"
-          elif re.match(r'^feat[:\s(]', last_msg, re.IGNORECASE):
-              new_name = f"{parts[0]}.{parts[1] + 1}.0"
+          if already_released:
+              parts = [int(x) for x in old_name.split(".")]
+              while len(parts) < 3:
+                  parts.append(0)
+
+              if re.match(r'^major[:\s(]', last_msg, re.IGNORECASE):
+                  new_name = f"{parts[0] + 1}.0.0"
+              elif re.match(r'^feat[:\s(]', last_msg, re.IGNORECASE):
+                  new_name = f"{parts[0]}.{parts[1] + 1}.0"
+              else:
+                  new_name = f"{parts[0]}.{parts[1]}.{parts[2] + 1}"
+
+              new_code = old_code + 1
+              gradle_text = re.sub(r'(versionCode\s*=\s*)\d+', rf'\g<1>{new_code}', gradle_text, count=1)
+              gradle_text = re.sub(r'(versionName\s*=\s*)"[^"]+"', rf'\g<1>"{new_name}"', gradle_text, count=1)
+              with open(gradle_path, "w", encoding="utf-8") as f:
+                  f.write(gradle_text)
           else:
-              new_name = f"{parts[0]}.{parts[1]}.{parts[2] + 1}"
-
-          new_code = old_code + 1
-
-          gradle_text = re.sub(r'(versionCode\s*=\s*)\d+', rf'\g<1>{new_code}', gradle_text, count=1)
-          gradle_text = re.sub(r'(versionName\s*=\s*)"[^"]+"', rf'\g<1>"{new_name}"', gradle_text, count=1)
-          with open(gradle_path, "w", encoding="utf-8") as f:
-              f.write(gradle_text)
+              # Respect manually bumped version in app/build.gradle.kts
+              new_name = old_name
+              new_code = old_code
 
           bkk_date = datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d")
           tag_current = f"v{new_name}-debug"
-          tags = subprocess.check_output(["git", "tag", "--sort=-creatordate"], text=True).splitlines()
           prev_tags = [t for t in tags if t != tag_current and t != "latest-debug"]
           rev_range = f"{prev_tags[0]}..HEAD" if prev_tags else "HEAD"
 
@@ -83,14 +91,15 @@ jobs:
           else:
               content = "# Changelog\n\n## [Unreleased]\n\n---\n"
 
-          if "---" in content:
-              parts_cl = content.split("---", 1)
-              content = parts_cl[0] + "---\n\n" + new_section + "\n" + parts_cl[1].lstrip("\n")
-          else:
-              content = content + "\n\n" + new_section
+          if f"## [{new_name}]" not in content:
+              if "---" in content:
+                  parts_cl = content.split("---", 1)
+                  content = parts_cl[0] + "---\n\n" + new_section + "\n" + parts_cl[1].lstrip("\n")
+              else:
+                  content = content + "\n\n" + new_section
 
-          with open(changelog_path, "w", encoding="utf-8") as f:
-              f.write(content.rstrip() + "\n")
+              with open(changelog_path, "w", encoding="utf-8") as f:
+                  f.write(content.rstrip() + "\n")
 
           with open("release_notes.txt", "w", encoding="utf-8") as f:
               f.write(f"Version: v{new_name} (versionCode {new_code}) | Commit: {os.environ.get('GITHUB_SHA', '')[:7]}\n\n### Changes\n{changes_block}\n")
