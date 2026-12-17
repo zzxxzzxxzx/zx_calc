@@ -90,15 +90,72 @@ enum class AngleMode {
     RAD
 }
 
+enum class NumberRadix(val label: String, val base: Int) {
+    HEX("HEX", 16),
+    DEC("DEC", 10),
+    OCT("OCT", 8),
+    BIN("BIN", 2)
+}
+
+enum class BitWidth(val bits: Int, val label: String) {
+    BYTE(8, "8-bit"),
+    WORD(16, "16-bit"),
+    DWORD(32, "32-bit"),
+    QWORD(64, "64-bit")
+}
+
+enum class EverydaySubMode(val label: String) {
+    VAT("VAT 7%"),
+    DISCOUNT("Discount"),
+    SPLIT("Bill Split"),
+    LOAN("Loan"),
+    DATE("Date Diff")
+}
+
 data class HistoryItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val expression: String,
     val result: String,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val isPinned: Boolean = false,
+    val note: String = ""
+)
+
+data class ProgrammerState(
+    val rawValue: Long = 0L,
+    val inputText: String = "0",
+    val radix: NumberRadix = NumberRadix.DEC,
+    val bitWidth: BitWidth = BitWidth.QWORD,
+    val pendingOperator: String? = null,
+    val storedOperand: Long? = null,
+    val resetOnNextDigit: Boolean = false
+)
+
+data class EverydayState(
+    val subMode: EverydaySubMode = EverydaySubMode.VAT,
+    // VAT
+    val vatAmount: String = "1000",
+    val vatRate: String = "7",
+    val vatInclusive: Boolean = false,
+    // Discount
+    val discountPrice: String = "1290",
+    val discountPercent: String = "20",
+    // Bill Split
+    val splitTotal: String = "1500",
+    val splitPeople: String = "3",
+    val splitTipPercent: String = "10",
+    // Loan / Installment
+    val loanPrincipal: String = "100000",
+    val loanAnnualRate: String = "4.5",
+    val loanMonths: String = "36",
+    // Date Diff (ISO yyyy-MM-dd)
+    val startDateIso: String = "2026-01-01",
+    val endDateIso: String = "2026-12-31"
 )
 
 data class CalculatorUiState(
     val expression: String = "",
+    val cursorPosition: Int = 0,
     val previewResult: String? = null,
     val evaluatedResult: String? = null,
     val isError: Boolean = false,
@@ -108,6 +165,7 @@ data class CalculatorUiState(
     val isInverseTrig: Boolean = false,
     val memoryValue: Double? = null,
     val history: List<HistoryItem> = emptyList(),
+    val historyQuery: String = "",
     val darkMode: DarkModeOption = DarkModeOption.SYSTEM,
     val colorTheme: AppColorTheme = AppColorTheme.ELECTRIC_BLUE,
     val hapticEnabled: Boolean = true,
@@ -116,5 +174,7 @@ data class CalculatorUiState(
     val isThemePickerOpen: Boolean = false,
     val infoMessage: String? = null,
     val appMode: AppMode = AppMode.CALCULATOR,
-    val converterState: ConverterState = ConverterState()
+    val converterState: ConverterState = ConverterState(),
+    val programmerState: ProgrammerState = ProgrammerState(),
+    val everydayState: EverydayState = EverydayState()
 )

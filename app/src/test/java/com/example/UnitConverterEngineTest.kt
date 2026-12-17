@@ -60,4 +60,14 @@ class UnitConverterEngineTest {
         val formula = UnitConverterEngine.getConversionFormula(m, km)
         assertTrue(formula.contains("1 m = 0.001 km"))
     }
+
+    @Test
+    fun testThaiLandAreaConversion() {
+        val rai = ConversionCategory.AREA.units.first { it.id == "rai" }
+        val ngan = ConversionCategory.AREA.units.first { it.id == "ngan" }
+        val sqwa = ConversionCategory.AREA.units.first { it.id == "sqwa" }
+
+        assertEquals("4", UnitConverterEngine.convert("1", rai, ngan))
+        assertEquals("400", UnitConverterEngine.convert("1", rai, sqwa))
+    }
 }

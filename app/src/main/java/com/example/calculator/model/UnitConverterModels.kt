@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AvTimer
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.CropSquare
+import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Speed
@@ -14,7 +15,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 enum class AppMode {
     CALCULATOR,
     SCIENTIFIC,
-    CONVERTER
+    CONVERTER,
+    PROGRAMMER,
+    EVERYDAY
 }
 
 data class UnitDefinition(
@@ -30,6 +33,23 @@ enum class ConversionCategory(
     val icon: ImageVector,
     val units: List<UnitDefinition>
 ) {
+    CURRENCY(
+        displayName = "Currency",
+        icon = Icons.Default.CurrencyExchange,
+        units = listOf(
+            UnitDefinition("THB", "Thai Baht", "฿", { it }, { it }),
+            UnitDefinition("USD", "US Dollar", "$", { it }, { it }),
+            UnitDefinition("EUR", "Euro", "€", { it }, { it }),
+            UnitDefinition("JPY", "Japanese Yen", "¥", { it }, { it }),
+            UnitDefinition("GBP", "British Pound", "£", { it }, { it }),
+            UnitDefinition("CNY", "Chinese Yuan", "CN¥", { it }, { it }),
+            UnitDefinition("KRW", "Korean Won", "₩", { it }, { it }),
+            UnitDefinition("SGD", "Singapore Dollar", "S$", { it }, { it }),
+            UnitDefinition("HKD", "Hong Kong Dollar", "HK$", { it }, { it }),
+            UnitDefinition("AUD", "Australian Dollar", "A$", { it }, { it })
+        )
+    ),
+
     LENGTH(
         displayName = "Length",
         icon = Icons.Default.Straighten,
@@ -77,6 +97,9 @@ enum class ConversionCategory(
         icon = Icons.Default.CropSquare,
         units = listOf(
             UnitDefinition("m2", "Square Meter", "m²", { it }, { it }),
+            UnitDefinition("rai", "Rai (ไร่)", "ไร่", { it * 1600.0 }, { it / 1600.0 }),
+            UnitDefinition("ngan", "Ngan (งาน)", "งาน", { it * 400.0 }, { it / 400.0 }),
+            UnitDefinition("sqwa", "Sq. Wa (ตร.วา)", "ตร.วา", { it * 4.0 }, { it / 4.0 }),
             UnitDefinition("km2", "Square Kilometer", "km²", { it * 1000000.0 }, { it / 1000000.0 }),
             UnitDefinition("ha", "Hectare", "ha", { it * 10000.0 }, { it / 10000.0 }),
             UnitDefinition("ac", "Acre", "ac", { it * 4046.8564224 }, { it / 4046.8564224 }),
@@ -139,10 +162,29 @@ enum class ConversionCategory(
     )
 }
 
+object DefaultCurrencyRates {
+    // Fallback offline rates relative to 1 USD
+    val rates: Map<String, Double> = mapOf(
+        "USD" to 1.0,
+        "THB" to 34.50,
+        "EUR" to 0.92,
+        "JPY" to 153.0,
+        "GBP" to 0.79,
+        "CNY" to 7.24,
+        "KRW" to 1390.0,
+        "SGD" to 1.34,
+        "HKD" to 7.78,
+        "AUD" to 1.53
+    )
+}
+
 data class ConverterState(
     val category: ConversionCategory = ConversionCategory.LENGTH,
     val fromUnit: UnitDefinition = ConversionCategory.LENGTH.units[0], // Meter
     val toUnit: UnitDefinition = ConversionCategory.LENGTH.units[1],   // Kilometer
     val inputValue: String = "1",
-    val convertedValue: String = "0.001"
+    val convertedValue: String = "0.001",
+    val currencyRates: Map<String, Double> = DefaultCurrencyRates.rates,
+    val currencyLastUpdated: String? = null,
+    val isLoadingRates: Boolean = false
 )

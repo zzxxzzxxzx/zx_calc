@@ -1,8 +1,9 @@
 package com.example.calculator.ui.components
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LocalHapticEnabled
 import com.example.ui.theme.Outfit
+import com.example.ui.theme.ZxMotion
 
 @Composable
 fun CalculatorButton(
@@ -43,19 +45,38 @@ fun CalculatorButton(
     contentDesc: String = text,
     fontSize: TextUnit = 24.sp,
     fontWeight: FontWeight = FontWeight.Medium,
-    shape: Shape = RoundedCornerShape(50),
-    isCompact: Boolean = false
+    shape: Shape? = null,
+    isCompact: Boolean = false,
+    enabled: Boolean = true
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val view = LocalView.current
     val hapticEnabled = LocalHapticEnabled.current
 
+    // Expressive M3 tactile spring scale
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
+        targetValue = if (isPressed && enabled) 0.91f else 1.0f,
+        animationSpec = ZxMotion.keyPressSpring(),
         label = "m3_key_scale"
     )
+
+    // Expressive M3 corner shape morphing on press (pill -> rounded squircle)
+    val cornerPercent by animateIntAsState(
+        targetValue = if (isPressed && enabled) 26 else 50,
+        animationSpec = ZxMotion.fastSpatialSpring(),
+        label = "m3_key_corner_morph"
+    )
+
+    // Subtle tonal elevation lift when released / settle on press
+    val tonalElevation by animateDpAsState(
+        targetValue = if (isPressed && enabled) 6.dp else 0.dp,
+        animationSpec = ZxMotion.fastSpatialSpring(),
+        label = "m3_key_elevation"
+    )
+
+    val effectiveShape = shape ?: RoundedCornerShape(cornerPercent)
+    val effectiveAlpha = if (enabled) 1f else 0.35f
 
     Surface(
         onClick = {
@@ -64,14 +85,16 @@ fun CalculatorButton(
             }
             onClick()
         },
+        enabled = enabled,
         modifier = modifier
             .scale(scale)
             .sizeIn(minWidth = 48.dp, minHeight = if (isCompact) 44.dp else 56.dp)
             .semantics { contentDescription = contentDesc }
             .testTag(testTag),
-        shape = shape,
-        color = backgroundColor,
-        contentColor = textColor,
+        shape = effectiveShape,
+        color = backgroundColor.copy(alpha = backgroundColor.alpha * effectiveAlpha),
+        contentColor = textColor.copy(alpha = textColor.alpha * effectiveAlpha),
+        tonalElevation = tonalElevation,
         interactionSource = interactionSource
     ) {
         Box(
@@ -82,7 +105,7 @@ fun CalculatorButton(
         ) {
             Text(
                 text = text,
-                color = textColor,
+                color = textColor.copy(alpha = textColor.alpha * effectiveAlpha),
                 fontFamily = Outfit,
                 fontSize = fontSize,
                 fontWeight = fontWeight,

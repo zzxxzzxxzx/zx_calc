@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -30,9 +31,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -72,6 +75,7 @@ import com.example.calculator.ui.components.CalculatorButton
 import com.example.ui.theme.LocalCalculatorColors
 import com.example.ui.theme.LocalHapticEnabled
 import com.example.ui.theme.Outfit
+import com.example.ui.theme.ZxMotion
 
 @Composable
 fun UnitConverterScreen(
@@ -87,6 +91,7 @@ fun UnitConverterScreen(
     onToggleSign: () -> Unit,
     onSendToCalculator: () -> Unit,
     onUseCalculatorValue: () -> Unit,
+    onRefreshRates: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalCalculatorColors.current
@@ -250,18 +255,57 @@ fun UnitConverterScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = UnitConverterEngine.getConversionFormula(state.fromUnit, state.toUnit),
-                        color = colors.displaySecondaryText,
-                        fontFamily = Outfit,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFeatureSettings = "tnum"
-                        ),
-                        modifier = Modifier.weight(1f)
+                    val formulaText = UnitConverterEngine.getConversionFormula(
+                        state.fromUnit,
+                        state.toUnit,
+                        state.category,
+                        state.currencyRates
                     )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = formulaText,
+                            color = colors.displaySecondaryText,
+                            fontFamily = Outfit,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            )
+                        )
+                        if (state.category == ConversionCategory.CURRENCY && state.currencyLastUpdated != null) {
+                            Text(
+                                text = state.currencyLastUpdated,
+                                color = colors.accent,
+                                fontFamily = Outfit,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
+                    if (state.category == ConversionCategory.CURRENCY) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        IconButton(
+                            onClick = onRefreshRates,
+                            enabled = !state.isLoadingRates,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            if (state.isLoadingRates) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = colors.accent
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Refresh currency rates",
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
 
                     if (hasCalculatorValue) {
                         Spacer(modifier = Modifier.width(8.dp))
@@ -436,20 +480,26 @@ private fun ConversionUnitCard(
                         value.length > 10 -> 26.sp
                         else -> 30.sp
                     }
-                    Text(
-                        text = value,
-                        color = if (isInput) colors.displayText else colors.displayResult,
-                        fontFamily = Outfit,
-                        fontSize = valueSize,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Start,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.headlineMedium.copy(
+                    AnimatedContent(
+                        targetState = value,
+                        transitionSpec = { ZxMotion.numberTickerTransition(up = !isInput) },
+                        label = "conv_value_${title}"
+                    ) { txt ->
+                        Text(
+                            text = txt,
+                            color = if (isInput) colors.displayText else colors.displayResult,
+                            fontFamily = Outfit,
                             fontSize = valueSize,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        modifier = Modifier.testTag("value_${title.uppercase()}")
-                    )
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Start,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontSize = valueSize,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            modifier = Modifier.testTag("value_${title.uppercase()}")
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))

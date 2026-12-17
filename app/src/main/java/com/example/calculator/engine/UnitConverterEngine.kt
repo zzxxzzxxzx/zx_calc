@@ -1,5 +1,7 @@
 package com.example.calculator.engine
 
+import com.example.calculator.model.ConversionCategory
+import com.example.calculator.model.DefaultCurrencyRates
 import com.example.calculator.model.UnitDefinition
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -15,7 +17,13 @@ object UnitConverterEngine {
     private val formatter = DecimalFormat("#,##0.######", decimalSymbols)
     private val scientificFormatter = DecimalFormat("0.######E0", decimalSymbols)
 
-    fun convert(inputValue: String, fromUnit: UnitDefinition, toUnit: UnitDefinition): String {
+    fun convert(
+        inputValue: String,
+        fromUnit: UnitDefinition,
+        toUnit: UnitDefinition,
+        category: ConversionCategory? = null,
+        currencyRates: Map<String, Double> = DefaultCurrencyRates.rates
+    ): String {
         val cleanInput = inputValue.trim().replace(",", "")
         if (cleanInput.isEmpty() || cleanInput == "-" || cleanInput == ".") {
             return "0"
@@ -24,8 +32,17 @@ object UnitConverterEngine {
         val num = cleanInput.toDoubleOrNull() ?: return "0"
 
         try {
-            val baseValue = fromUnit.toBase(num)
-            val converted = toUnit.fromBase(baseValue)
+            val converted = if (category == ConversionCategory.CURRENCY ||
+                (currencyRates.containsKey(fromUnit.id) && currencyRates.containsKey(toUnit.id))
+            ) {
+                val fromRate = currencyRates[fromUnit.id] ?: DefaultCurrencyRates.rates[fromUnit.id] ?: 1.0
+                val toRate = currencyRates[toUnit.id] ?: DefaultCurrencyRates.rates[toUnit.id] ?: 1.0
+                if (fromRate == 0.0) return "Error"
+                (num / fromRate) * toRate
+            } else {
+                val baseValue = fromUnit.toBase(num)
+                toUnit.fromBase(baseValue)
+            }
 
             if (converted.isNaN() || converted.isInfinite()) {
                 return "Error"
@@ -44,8 +61,13 @@ object UnitConverterEngine {
         }
     }
 
-    fun getConversionFormula(fromUnit: UnitDefinition, toUnit: UnitDefinition): String {
-        val oneConverted = convert("1", fromUnit, toUnit)
+    fun getConversionFormula(
+        fromUnit: UnitDefinition,
+        toUnit: UnitDefinition,
+        category: ConversionCategory? = null,
+        currencyRates: Map<String, Double> = DefaultCurrencyRates.rates
+    ): String {
+        val oneConverted = convert("1", fromUnit, toUnit, category, currencyRates)
         return "1 ${fromUnit.symbol} = $oneConverted ${toUnit.symbol}"
     }
 }

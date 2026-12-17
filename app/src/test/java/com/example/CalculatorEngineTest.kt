@@ -112,4 +112,15 @@ class CalculatorEngineTest {
         assertTrue(sciPos is EvalResult.Success)
         assertEquals("1,500", (sciPos as EvalResult.Success).formatted)
     }
+
+    @Test
+    fun testBigDecimalExactPrecision() {
+        val res = CalculatorEngine.evaluate("0.1+0.2", AngleMode.DEG)
+        assertTrue(res is EvalResult.Success)
+        assertEquals("0.3", (res as EvalResult.Success).formatted)
+
+        val resSub = CalculatorEngine.evaluate("1.0-0.9", AngleMode.DEG)
+        assertTrue(resSub is EvalResult.Success)
+        assertEquals("0.1", (resSub as EvalResult.Success).formatted)
+    }
 }

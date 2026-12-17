@@ -1,6 +1,9 @@
 package com.example.calculator.engine
 
 import com.example.calculator.model.AngleMode
+import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
@@ -30,14 +33,13 @@ object CalculatorEngine {
     }
     private val formatter = DecimalFormat("#,##0.##########", decimalSymbols)
     private val scientificFormatter = DecimalFormat("0.######E0", decimalSymbols)
+    private val bigMathContext = MathContext(34, RoundingMode.HALF_UP)
 
     fun formatNumber(value: Double): String {
         if (value.isNaN()) return "Error"
         if (value.isInfinite()) return if (value > 0) "Infinity" else "-Infinity"
 
-        // Handle negative zero
         val normalized = if (value == -0.0) 0.0 else value
-
         val absVal = kotlin.math.abs(normalized)
         return if (absVal != 0.0 && (absVal >= 1e12 || absVal < 1e-6)) {
             scientificFormatter.format(normalized)
@@ -46,8 +48,23 @@ object CalculatorEngine {
         }
     }
 
+    fun formatBigDecimal(value: BigDecimal): String {
+        val stripped = if (value.compareTo(BigDecimal.ZERO) == 0) BigDecimal.ZERO else value.stripTrailingZeros()
+        val absVal = stripped.abs()
+        return if (absVal.compareTo(BigDecimal.ZERO) != 0 &&
+            (absVal >= BigDecimal("1E12") || absVal < BigDecimal("1E-6"))
+        ) {
+            scientificFormatter.format(stripped)
+        } else {
+            formatter.format(stripped)
+        }
+    }
+
     /**
      * Evaluates a mathematical expression string.
+     * Uses exact BigDecimal arithmetic for basic operations (+, -, *, /, %, unary -)
+     * so expressions like 0.1 + 0.2 yield exact 0.3, and falls back to Double for
+     * scientific transcendental functions.
      */
     fun evaluate(rawExpression: String, angleMode: AngleMode): EvalResult {
         val trimmed = rawExpression.trim()
@@ -60,8 +77,13 @@ object CalculatorEngine {
             if (tokens.isEmpty()) return EvalResult.Error("Invalid expression")
 
             val rpn = toRpn(tokens)
-            val result = evaluateRpn(rpn, angleMode)
 
+            if (canUseBigDecimal(rpn)) {
+                val bdResult = evaluateRpnBigDecimal(rpn)
+                return EvalResult.Success(bdResult.toDouble(), formatBigDecimal(bdResult))
+            }
+
+            val result = evaluateRpn(rpn, angleMode)
             if (result.isNaN()) {
                 return EvalResult.Error("Math Error")
             }
@@ -77,6 +99,18 @@ object CalculatorEngine {
         }
     }
 
+    private fun canUseBigDecimal(rpn: List<Token>): Boolean {
+        return rpn.all { token ->
+            when (token) {
+                is Token.Number -> token.exactText != null
+                is Token.Percent -> true
+                is Token.Operator -> token.op in charArrayOf('+', '-', '*', '/', '~')
+                is Token.Function -> false
+                else -> true
+            }
+        }
+    }
+
     /**
      * Attempts to evaluate expression in real-time for live preview.
      * Returns null if incomplete or invalid.
@@ -85,14 +119,12 @@ object CalculatorEngine {
         val clean = expression.trim()
         if (clean.isEmpty()) return null
 
-        // If the expression ends with an operator, try closing parens or evaluating trimmed
         var safeExpr = clean
         while (safeExpr.isNotEmpty() && isTrailingOperator(safeExpr.last())) {
             safeExpr = safeExpr.dropLast(1).trim()
         }
         if (safeExpr.isEmpty()) return null
 
-        // Balance open parentheses for preview
         val openCount = safeExpr.count { it == '(' }
         val closeCount = safeExpr.count { it == ')' }
         if (openCount > closeCount) {
@@ -110,7 +142,7 @@ object CalculatorEngine {
     }
 
     private sealed class Token {
-        data class Number(val value: Double) : Token()
+        data class Number(val value: Double, val exactText: String? = null) : Token()
         data class Operator(val op: Char, val precedence: Int, val isRightAssociative: Boolean = false) : Token()
         data class Function(val name: String) : Token()
         data class Percent(val isPercent: Boolean = true) : Token()
@@ -121,9 +153,7 @@ object CalculatorEngine {
     private fun tokenize(expr: String): List<Token> {
         val tokens = mutableListOf<Token>()
         var i = 0
-        val n = expr.length
 
-        // Normalized operators
         val normalized = expr
             .replace("×", "*")
             .replace("÷", "/")
@@ -137,9 +167,7 @@ object CalculatorEngine {
             val c = chars[i]
 
             when {
-                c.isWhitespace() -> {
-                    i++
-                }
+                c.isWhitespace() -> i++
                 c.isDigit() || c == '.' -> {
                     val sb = StringBuilder()
                     while (i < chars.size && (chars[i].isDigit() || chars[i] == '.')) {
@@ -155,18 +183,28 @@ object CalculatorEngine {
                             sb.append(chars[i])
                             i++
                             if (i < chars.size && (chars[i] == '+' || chars[i] == '-')) {
-                               sb.append(chars[i])
-                               i++
+                                sb.append(chars[i])
+                                i++
                             }
-                            while (i < chars.size && chars[i].isDigit()) { sb.append(chars[i]); i++ }
-                            } }
-                    val num = sb.toString().toDoubleOrNull() ?: throw IllegalArgumentException("Invalid number")
-                    val tok = Token.Number(num)
+                            while (i < chars.size && chars[i].isDigit()) {
+                                sb.append(chars[i])
+                                i++
+                            }
+                        }
+                    }
+                    val text = sb.toString()
+                    val num = text.toDoubleOrNull() ?: throw IllegalArgumentException("Invalid number")
+                    val exact = try {
+                        BigDecimal(text)
+                        text
+                    } catch (_: NumberFormatException) {
+                        null
+                    }
+                    val tok = Token.Number(num, exact)
                     tokens.add(tok)
                     prevToken = tok
                 }
                 c == '(' -> {
-                    // Implicit multiplication if preceded by number or right paren: e.g. 2(3) -> 2*(3)
                     if (prevToken is Token.Number || prevToken is Token.RightParen) {
                         tokens.add(Token.Operator('*', 2))
                     }
@@ -188,15 +226,13 @@ object CalculatorEngine {
                     i++
                 }
                 c == '+' || c == '-' || c == '*' || c == '/' || c == '^' -> {
-                    // Check for unary minus: at start or after left paren or operator
                     if (c == '-' && (prevToken == null || prevToken is Token.LeftParen || prevToken is Token.Operator)) {
-                        // Unary negation: treat as 0 - ... or unary operator with high precedence
-                        // tokens.add(Token.Number(0.0))
                         val tok = Token.Operator('~', 3, isRightAssociative = true)
-                        // val tok = Token.Operator('-', 1)
                         tokens.add(tok)
                         prevToken = tok
-                    } else if (c == '+' && (prevToken == null || prevToken is Token.LeftParen || prevToken is Token.Operator)) { /* Unary plus: no-op */ } else {
+                    } else if (c == '+' && (prevToken == null || prevToken is Token.LeftParen || prevToken is Token.Operator)) {
+                        // Unary plus: no-op
+                    } else {
                         val precedence = when (c) {
                             '+', '-' -> 1
                             '*', '/' -> 2
@@ -219,11 +255,10 @@ object CalculatorEngine {
                     val word = sb.toString()
                     when (word) {
                         "PI" -> {
-                            // Implicit multiplication if preceded by number: e.g. 2PI
                             if (prevToken is Token.Number || prevToken is Token.RightParen) {
                                 tokens.add(Token.Operator('*', 2))
                             }
-                            val tok = Token.Number(Math.PI)
+                            val tok = Token.Number(Math.PI, exactText = null)
                             tokens.add(tok)
                             prevToken = tok
                         }
@@ -231,7 +266,7 @@ object CalculatorEngine {
                             if (prevToken is Token.Number || prevToken is Token.RightParen) {
                                 tokens.add(Token.Operator('*', 2))
                             }
-                            val tok = Token.Number(Math.E)
+                            val tok = Token.Number(Math.E, exactText = null)
                             tokens.add(tok)
                             prevToken = tok
                         }
@@ -246,15 +281,12 @@ object CalculatorEngine {
                     }
                 }
                 c == '!' -> {
-                    // Factorial as function or postfix
                     val tok = Token.Function("fact")
                     tokens.add(tok)
                     prevToken = tok
                     i++
                 }
-                else -> {
-                    i++
-                }
+                else -> i++
             }
         }
         return tokens
@@ -268,10 +300,7 @@ object CalculatorEngine {
             when (token) {
                 is Token.Number -> output.add(token)
                 is Token.Function -> stack.push(token)
-                is Token.Percent -> {
-                    // Treat percent as unary postfix operator
-                    output.add(token)
-                }
+                is Token.Percent -> output.add(token)
                 is Token.Operator -> {
                     while (!stack.isEmpty()) {
                         val top = stack.peek()
@@ -327,6 +356,51 @@ object CalculatorEngine {
         return output
     }
 
+    private fun evaluateRpnBigDecimal(rpn: List<Token>): BigDecimal {
+        val stack = Stack<BigDecimal>()
+        val hundred = BigDecimal("100")
+
+        for (token in rpn) {
+            when (token) {
+                is Token.Number -> stack.push(BigDecimal(token.exactText!!, bigMathContext))
+                is Token.Percent -> {
+                    if (stack.isEmpty()) throw IllegalArgumentException("Invalid percent")
+                    val a = stack.pop()
+                    stack.push(a.divide(hundred, bigMathContext))
+                }
+                is Token.Operator -> {
+                    if (token.op == '~') {
+                        if (stack.isEmpty()) throw IllegalArgumentException("Missing operand")
+                        stack.push(stack.pop().negate())
+                    } else {
+                        if (stack.size < 2) throw IllegalArgumentException("Missing operands")
+                        val b = stack.pop()
+                        val a = stack.pop()
+                        val res = when (token.op) {
+                            '+' -> a.add(b, bigMathContext)
+                            '-' -> a.subtract(b, bigMathContext)
+                            '*' -> a.multiply(b, bigMathContext)
+                            '/' -> {
+                                if (b.compareTo(BigDecimal.ZERO) == 0) {
+                                    throw ArithmeticException("Cannot divide by zero")
+                                }
+                                a.divide(b, bigMathContext)
+                            }
+                            else -> throw IllegalArgumentException("Unknown operator: ${token.op}")
+                        }
+                        stack.push(res)
+                    }
+                }
+                else -> throw IllegalArgumentException("Unsupported BigDecimal token")
+            }
+        }
+
+        if (stack.size != 1) {
+            throw IllegalArgumentException("Invalid expression syntax")
+        }
+        return stack.pop()
+    }
+
     private fun evaluateRpn(rpn: List<Token>, angleMode: AngleMode): Double {
         val stack = Stack<Double>()
 
@@ -335,26 +409,29 @@ object CalculatorEngine {
                 is Token.Number -> stack.push(token.value)
                 is Token.Percent -> {
                     if (stack.isEmpty()) throw IllegalArgumentException("Invalid percent")
-                    val a = stack.pop()
-                    stack.push(a / 100.0)
+                    stack.push(stack.pop() / 100.0)
                 }
                 is Token.Operator -> {
-                if (token.op == '~') { if (stack.isEmpty()) throw IllegalArgumentException("Missing operand"); stack.push(-stack.pop()) } else {
-                    if (stack.size < 2) throw IllegalArgumentException("Missing operands")
-                    val b = stack.pop()
-                    val a = stack.pop()
-                    val res = when (token.op) {
-                        '+' -> a + b
-                        '-' -> a - b
-                        '*' -> a * b
-                        '/' -> {
-                            if (b == 0.0) throw ArithmeticException("Cannot divide by zero")
-                            a / b
+                    if (token.op == '~') {
+                        if (stack.isEmpty()) throw IllegalArgumentException("Missing operand")
+                        stack.push(-stack.pop())
+                    } else {
+                        if (stack.size < 2) throw IllegalArgumentException("Missing operands")
+                        val b = stack.pop()
+                        val a = stack.pop()
+                        val res = when (token.op) {
+                            '+' -> a + b
+                            '-' -> a - b
+                            '*' -> a * b
+                            '/' -> {
+                                if (b == 0.0) throw ArithmeticException("Cannot divide by zero")
+                                a / b
+                            }
+                            '^' -> a.pow(b)
+                            else -> throw IllegalArgumentException("Unknown operator: ${token.op}")
                         }
-                        '^' -> a.pow(b)
-                        else -> throw IllegalArgumentException("Unknown operator: ${token.op}")
+                        stack.push(res)
                     }
-                    stack.push(res) }
                 }
                 is Token.Function -> {
                     if (stack.isEmpty()) throw IllegalArgumentException("Missing argument for ${token.name}")
@@ -432,19 +509,14 @@ object CalculatorEngine {
         return result
     }
 
-    /**
-     * Toggles the sign of the current active number in the expression.
-     */
     fun toggleSign(expr: String): String {
         if (expr.isEmpty()) return "-("
 
-        // If ends with a closed paren or number, find the last number token
         val lastOpIndex = expr.lastIndexOfAny(charArrayOf('+', '-', '×', '÷', '*', '/'))
         if (lastOpIndex == -1) {
             return if (expr.startsWith("-")) expr.drop(1) else "-$expr"
         }
 
-        // If the last operator is '-' preceded by '(' e.g. "(-5"
         if (lastOpIndex > 0 && expr[lastOpIndex] == '-' && expr[lastOpIndex - 1] == '(') {
             return expr.substring(0, lastOpIndex - 1) + expr.substring(lastOpIndex + 1)
         }
