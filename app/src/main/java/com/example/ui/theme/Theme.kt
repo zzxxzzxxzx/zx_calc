@@ -101,10 +101,11 @@ fun ZxCalcTheme(
 
     val animatedCalcColors = rawCalcColors.copy(
         background = animateColor(rawCalcColors.background, "calc_bg"),
-        surfaceContainerLowest = animateColor(rawCalcColors.surfaceContainerLowest, "calc_scl"),
+        surface = animateColor(rawCalcColors.surface, "calc_surf"),
         surfaceContainerLow = animateColor(rawCalcColors.surfaceContainerLow, "calc_sclow"),
         surfaceContainer = animateColor(rawCalcColors.surfaceContainer, "calc_sc"),
         surfaceContainerHigh = animateColor(rawCalcColors.surfaceContainerHigh, "calc_schigh"),
+        surfaceVariant = animateColor(rawCalcColors.surfaceVariant, "calc_svar"),
         numKeyBg = animateColor(rawCalcColors.numKeyBg, "calc_num_bg"),
         numKeyText = animateColor(rawCalcColors.numKeyText, "calc_num_txt"),
         actionKeyBg = animateColor(rawCalcColors.actionKeyBg, "calc_act_bg"),
@@ -113,6 +114,8 @@ fun ZxCalcTheme(
         operatorKeyText = animateColor(rawCalcColors.operatorKeyText, "calc_op_txt"),
         equalsKeyBg = animateColor(rawCalcColors.equalsKeyBg, "calc_eq_bg"),
         equalsKeyText = animateColor(rawCalcColors.equalsKeyText, "calc_eq_txt"),
+        scientificKeyBg = animateColor(rawCalcColors.scientificKeyBg, "calc_sci_bg"),
+        scientificKeyText = animateColor(rawCalcColors.scientificKeyText, "calc_sci_txt"),
         displayText = animateColor(rawCalcColors.displayText, "calc_disp_txt"),
         displaySecondaryText = animateColor(rawCalcColors.displaySecondaryText, "calc_disp_sec"),
         displayResult = animateColor(rawCalcColors.displayResult, "calc_disp_res"),
