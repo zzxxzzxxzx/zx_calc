@@ -8,6 +8,27 @@
 
 ---
 
+## [1.5.0] - 2026-12-21 (`versionCode: 12`)
+
+### Added & Redesigned
+- **ออกแบบ UI ใหม่ทั้งแอปด้วย Material 3 Expressive เต็มรูปแบบ**
+  - **`Color`, `Theme`, `Type`, `ZxMotion`:** ขยาย `ColorScheme` ครบทุกโทนรวมถึง `tertiary` / `surfaceContainerLowest..Highest` / `inverseSurface`, เพิ่ม `ZxShapes`, Full-palette liquid color morph ตอนเปลี่ยนธีม/โหมดมืด และเพิ่ม spring/flip/icon-morph motion tokens
+  - **`ZxAnimatedComponents`:** เพิ่ม `StaggeredEntrance`, `BouncyIconButton`, `AnimatedCopyButton`, `AmbientM3HeroCard` (พร้อมแสง aurora และ pulse wave), `RollingDigitsText` และ `AnimatedBreakdownBar`
+- **หน้าจอหลักและการนำทาง (`CalculatorScreen`, `CalculatorDisplay`, `CalculatorButton`, `ScientificKeypad`)**
+  - เปลี่ยนเป็น **M3 `NavigationBar`** (มือถือ) และ **`NavigationRail`** (จอ `>= 600dp`), `TopAppBar` พร้อมปุ่มสลับโหมดสีเร็ว (Auto/Light/Dark/AMOLED), badge ประวัติแบบเด้ง และ custom expressive `Snackbar`
+  - หน้าจอแสดงผลแบบ `AmbientM3HeroCard` พร้อม syntax highlighting, `RollingDigitsText`, ปุ่ม `DEG`/`RAD` & `M` กดได้ และอนิเมชันกดปุ่มแบบ shape morphing (pill ↔ squircle)
+- **ตัวแปลงหน่วย (`UnitConverterScreen`)**
+  - เปลี่ยน Dropdown เป็น **M3 `ModalBottomSheet`** พร้อม symbol avatar, `ElevatedCard`, `FilterChip` เด้ง, ปุ่มสลับหน่วยหมุน 180° + scale pulse และไอคอนรีเฟรชค่าเงินหมุนต่อเนื่อง
+- **โหมดโปรแกรมเมอร์ (`ProgrammerScreen`)**
+  - ใช้ `SingleChoiceSegmentedButtonRow` เลือกขนาดบิต, เพิ่ม **Binary Bit-Grid Visualizer** พับเก็บได้พร้อมอนิเมชันรายบิต และปุ่มคัดลอกแยกแต่ละฐานเลข
+- **โหมดเครื่องมือประจำวัน (`EverydayScreen`)**
+  - เพิ่ม preset `AssistChip`, **M3 `Slider`** สำหรับส่วนลด, stepper `-`/`+` สำหรับหารบิล, **M3 `DatePickerDialog`** สำหรับ Date Diff และ `AnimatedBreakdownBar` แสดงสัดส่วน
+- **ประวัติและตั้งค่า (`HistoryScreen`, `SettingsScreen`)**
+  - ใช้ `LargeTopAppBar` ยุบขยายได้ตามการเลื่อน, search bar ทรง pill, กรอง All/Pinned, การ์ดประวัติแบบโค้งพร้อม swipe-to-delete ไอคอนขยายได้, การ์ด **Live Theme Preview** และ swatch ธีมวงกลม 3 โทนสไตล์ Pixel พร้อมแสดงเวอร์ชันจาก `BuildConfig.VERSION_NAME`
+
+### Fixed
+- แก้ receiver scope ambiguity ของ `AnimatedVisibility` และ compiler warnings ในไฟล์ UI
+
 ## [1.4.0] - 2026-12-17 (`versionCode: 11`)
 
 ### Changed & Improved

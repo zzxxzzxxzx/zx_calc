@@ -2,7 +2,7 @@
 
 A modern Android calculator app built with **Kotlin**, **Jetpack Compose**, and **Material 3 Expressive Motion**.
 
-- **Current Version:** `v1.4.0` (`versionCode: 11`)
+- **Current Version:** `v1.5.0` (`versionCode: 12`)
 - **Min SDK:** Android 7.0 (API 24) · **Target / Compile SDK:** API 36
 - **Repository:** [zzxxzzxxzx/zx_calc](https://github.com/zzxxzzxxzx/zx_calc)
 
