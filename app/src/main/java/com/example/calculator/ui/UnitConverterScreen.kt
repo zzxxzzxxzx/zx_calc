@@ -3,12 +3,24 @@ package com.example.calculator.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,43 +36,47 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,12 +87,17 @@ import com.example.calculator.engine.UnitConverterEngine
 import com.example.calculator.model.ConversionCategory
 import com.example.calculator.model.ConverterState
 import com.example.calculator.model.UnitDefinition
+import com.example.calculator.ui.components.AnimatedCopyButton
+import com.example.calculator.ui.components.BouncyIconButton
 import com.example.calculator.ui.components.CalculatorButton
+import com.example.calculator.ui.components.RollingDigitsText
+import com.example.calculator.ui.components.StaggeredEntrance
 import com.example.ui.theme.LocalCalculatorColors
-import com.example.ui.theme.LocalHapticEnabled
 import com.example.ui.theme.Outfit
 import com.example.ui.theme.ZxMotion
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UnitConverterScreen(
     state: ConverterState,
@@ -94,57 +115,197 @@ fun UnitConverterScreen(
     onRefreshRates: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalCalculatorColors.current
+    val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val view = LocalView.current
-    val hapticEnabled = LocalHapticEnabled.current
     val categoryScrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
 
     var swapRotation by remember { mutableFloatStateOf(0f) }
+    val swapPulse = remember { Animatable(1f) }
     val animatedRotation by animateFloatAsState(
         targetValue = swapRotation,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 700f),
+        animationSpec = ZxMotion.bouncySpring(),
         label = "swap_rotation"
     )
+
+    // ModalBottomSheet unit picker state: null = closed, true = FROM, false = TO
+    var pickingForFrom by remember { mutableStateOf<Boolean?>(null) }
 
     val copyToClipboard = { textToCopy: String ->
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText("Converted Value", textToCopy)
         clipboard.setPrimaryClip(clip)
-        if (hapticEnabled) {
-            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        }
         Toast.makeText(context, "Copied $textToCopy", Toast.LENGTH_SHORT).show()
     }
 
-    BoxWithConstraints(
-        modifier = modifier.fillMaxSize()
-    ) {
+    // M3 ModalBottomSheet for unit selection
+    pickingForFrom?.let { isFrom ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val currentSelected = if (isFrom) state.fromUnit else state.toUnit
+        ModalBottomSheet(
+            onDismissRequest = { pickingForFrom = null },
+            sheetState = sheetState,
+            containerColor = scheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 24.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = scheme.primaryContainer,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = state.category.icon,
+                                contentDescription = null,
+                                tint = scheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = "Select ${if (isFrom) "source" else "target"} unit",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface
+                        )
+                        Text(
+                            text = state.category.displayName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
+                }
+                HorizontalDivider(
+                    color = scheme.outlineVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    items(state.category.units, key = { it.id }) { unit ->
+                        val isSelected = unit == currentSelected
+                        val itemBg by animateColorAsState(
+                            targetValue = if (isSelected) scheme.primaryContainer.copy(alpha = 0.55f) else Color.Transparent,
+                            animationSpec = ZxMotion.colorSpring,
+                            label = "unit_sheet_item_bg"
+                        )
+                        Surface(
+                            color = itemBg,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp)
+                                .clickable {
+                                    if (isFrom) onSelectFromUnit(unit) else onSelectToUnit(unit)
+                                    pickingForFrom = null
+                                }
+                        ) {
+                            ListItem(
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                leadingContent = {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (isSelected) scheme.primary else scheme.surfaceContainerHigh,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = unit.symbol,
+                                                fontFamily = Outfit,
+                                                fontSize = if (unit.symbol.length > 3) 10.sp else 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                },
+                                headlineContent = {
+                                    Text(
+                                        text = unit.name,
+                                        fontFamily = Outfit,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = scheme.onSurface
+                                    )
+                                },
+                                supportingContent = {
+                                    Text(
+                                        text = unit.symbol,
+                                        fontFamily = Outfit,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                },
+                                trailingContent = {
+                                    AnimatedVisibility(
+                                        visible = isSelected,
+                                        enter = scaleIn(ZxMotion.bouncySpring()) + fadeIn(),
+                                        exit = scaleOut() + fadeOut()
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = scheme.primary,
+                                            modifier = Modifier.size(26.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = "Selected",
+                                                    tint = scheme.onPrimary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isCompactHeight = maxHeight < 500.dp
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (isCompactHeight) {
-                        Modifier.verticalScroll(rememberScrollState())
-                    } else {
-                        Modifier
-                    }
+                    if (isCompactHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier
                 ),
-            verticalArrangement = if (isCompactHeight) Arrangement.spacedBy(10.dp) else Arrangement.Top
+            verticalArrangement = if (isCompactHeight) Arrangement.spacedBy(8.dp) else Arrangement.Top
         ) {
-            // 1. Category Filter Chips (full-bleed horizontal scroll)
+            // 1. Expressive Category Filter Chips
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(categoryScrollState)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ConversionCategory.values().forEach { cat ->
+                ConversionCategory.entries.forEach { cat ->
                     val isSelected = cat == state.category
+                    val chipScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.04f else 1f,
+                        animationSpec = ZxMotion.bouncySpring(),
+                        label = "cat_chip_scale_${cat.name}"
+                    )
                     FilterChip(
                         selected = isSelected,
                         onClick = { onSelectCategory(cat) },
@@ -153,188 +314,235 @@ fun UnitConverterScreen(
                                 text = cat.displayName,
                                 fontFamily = Outfit,
                                 fontSize = 13.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
                         },
                         leadingIcon = {
-                            Icon(
-                                imageVector = cat.icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            AnimatedContent(
+                                targetState = isSelected,
+                                transitionSpec = { ZxMotion.iconMorphTransition() },
+                                label = "cat_chip_icon_${cat.name}"
+                            ) { sel ->
+                                Icon(
+                                    imageVector = if (sel) Icons.Rounded.Check else cat.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.equalsKeyBg,
-                            selectedLabelColor = colors.equalsKeyText,
-                            selectedLeadingIconColor = colors.equalsKeyText,
-                            containerColor = colors.surfaceContainer,
-                            labelColor = colors.displaySecondaryText,
-                            iconColor = colors.displaySecondaryText
+                            selectedContainerColor = scheme.primaryContainer,
+                            selectedLabelColor = scheme.onPrimaryContainer,
+                            selectedLeadingIconColor = scheme.onPrimaryContainer,
+                            containerColor = scheme.surfaceContainerLow,
+                            labelColor = scheme.onSurfaceVariant,
+                            iconColor = scheme.onSurfaceVariant
                         ),
-                        border = null,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.testTag("chip_cat_${cat.name}")
+                        border = if (isSelected) null else FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = false,
+                            borderColor = scheme.outlineVariant.copy(alpha = 0.6f)
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = chipScale
+                                scaleY = chipScale
+                            }
+                            .testTag("chip_cat_${cat.name}")
                     )
                 }
             }
 
-            // 2. Conversion Cards + Non-Overlapping Swap Row + Formula Bar
+            // 2. Elevated Conversion Cards + Animated Swap Bridge + Formula Pill
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 14.dp)
             ) {
-                ConversionUnitCard(
-                    title = "From",
-                    currentUnit = state.fromUnit,
-                    units = state.category.units,
-                    value = state.inputValue,
-                    isInput = true,
-                    onSelectUnit = onSelectFromUnit,
-                    onCopy = { copyToClipboard(state.inputValue) }
-                )
+                StaggeredEntrance(index = 0, delayPerItemMs = 30) {
+                    ConversionUnitCard(
+                        title = "From",
+                        currentUnit = state.fromUnit,
+                        value = state.inputValue,
+                        isInput = true,
+                        onOpenPicker = { pickingForFrom = true },
+                        onCopy = { copyToClipboard(state.inputValue) }
+                    )
+                }
 
-                // Clean inline divider + centered swap button (never overlaps card text)
+                // Clean divider bridge + bouncy 180° rotating swap button
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     HorizontalDivider(
-                        color = colors.divider,
+                        color = scheme.outlineVariant.copy(alpha = 0.5f),
                         modifier = Modifier.weight(1f)
                     )
-                    FilledTonalIconButton(
+                    BouncyIconButton(
                         onClick = {
                             swapRotation += 180f
+                            scope.launch {
+                                swapPulse.snapTo(1.18f)
+                                swapPulse.animateTo(1f, ZxMotion.playfulSpring())
+                            }
                             onSwapUnits()
                         },
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = colors.operatorKeyBg,
-                            contentColor = colors.operatorKeyText
-                        ),
+                        containerColor = scheme.primaryContainer,
+                        contentColor = scheme.onPrimaryContainer,
+                        size = 42.dp,
+                        testTag = "btn_swap_units",
                         modifier = Modifier
                             .padding(horizontal = 12.dp)
-                            .size(40.dp)
-                            .testTag("btn_swap_units")
+                            .graphicsLayer {
+                                scaleX = swapPulse.value
+                                scaleY = swapPulse.value
+                            }
                     ) {
                         Icon(
                             imageVector = Icons.Default.SwapVert,
                             contentDescription = "Swap units",
                             modifier = Modifier
-                                .size(20.dp)
+                                .size(22.dp)
                                 .rotate(animatedRotation)
                         )
                     }
                     HorizontalDivider(
-                        color = colors.divider,
+                        color = scheme.outlineVariant.copy(alpha = 0.5f),
                         modifier = Modifier.weight(1f)
                     )
                 }
 
-                ConversionUnitCard(
-                    title = "To",
-                    currentUnit = state.toUnit,
-                    units = state.category.units,
-                    value = state.convertedValue,
-                    isInput = false,
-                    onSelectUnit = onSelectToUnit,
-                    onCopy = { copyToClipboard(state.convertedValue) }
-                )
+                StaggeredEntrance(index = 1, delayPerItemMs = 30) {
+                    ConversionUnitCard(
+                        title = "To",
+                        currentUnit = state.toUnit,
+                        value = state.convertedValue,
+                        isInput = false,
+                        onOpenPicker = { pickingForFrom = false },
+                        onCopy = { copyToClipboard(state.convertedValue) }
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Conversion ratio + optional Load calc action
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 32.dp)
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                // Formula & Currency Live Status Pill
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = scheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    val formulaText = UnitConverterEngine.getConversionFormula(
-                        state.fromUnit,
-                        state.toUnit,
-                        state.category,
-                        state.currencyRates
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = formulaText,
-                            color = colors.displaySecondaryText,
-                            fontFamily = Outfit,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFeatureSettings = "tnum"
-                            )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 42.dp)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val formulaText = UnitConverterEngine.getConversionFormula(
+                            state.fromUnit,
+                            state.toUnit,
+                            state.category,
+                            state.currencyRates
                         )
-                        if (state.category == ConversionCategory.CURRENCY && state.currencyLastUpdated != null) {
-                            Text(
-                                text = state.currencyLastUpdated,
-                                color = colors.accent,
-                                fontFamily = Outfit,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-
-                    if (state.category == ConversionCategory.CURRENCY) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        IconButton(
-                            onClick = onRefreshRates,
-                            enabled = !state.isLoadingRates,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            if (state.isLoadingRates) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = colors.accent
+                        Column(modifier = Modifier.weight(1f)) {
+                            AnimatedContent(
+                                targetState = formulaText,
+                                transitionSpec = { ZxMotion.numberTickerTransition(up = true) },
+                                label = "formula_ticker"
+                            ) { text ->
+                                Text(
+                                    text = text,
+                                    color = scheme.onSurfaceVariant,
+                                    fontFamily = Outfit,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFeatureSettings = "tnum"
+                                    )
                                 )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = "Refresh currency rates",
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(18.dp)
+                            }
+                            if (state.category == ConversionCategory.CURRENCY && state.currencyLastUpdated != null) {
+                                Text(
+                                    text = state.currencyLastUpdated,
+                                    color = scheme.primary,
+                                    fontFamily = Outfit,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
-                    }
 
-                    if (hasCalculatorValue) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        FilledTonalButton(
-                            onClick = onUseCalculatorValue,
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            modifier = Modifier
-                                .height(32.dp)
-                                .testTag("btn_load_from_calc")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Calculate,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
+                        if (state.category == ConversionCategory.CURRENCY) {
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Load calc",
-                                fontFamily = Outfit,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
+                            val infiniteSpin = rememberInfiniteTransition(label = "refresh_spin")
+                            val spinAngle by infiniteSpin.animateFloat(
+                                initialValue = 0f,
+                                targetValue = 360f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(durationMillis = 850, easing = LinearEasing),
+                                    repeatMode = RepeatMode.Restart
+                                ),
+                                label = "refresh_angle"
                             )
+                            BouncyIconButton(
+                                onClick = onRefreshRates,
+                                enabled = !state.isLoadingRates,
+                                size = 32.dp,
+                                containerColor = scheme.primaryContainer.copy(alpha = 0.7f),
+                                contentColor = scheme.onPrimaryContainer
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Refresh currency rates",
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .rotate(if (state.isLoadingRates) spinAngle else 0f)
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = hasCalculatorValue,
+                            enter = scaleIn(ZxMotion.bouncySpring()) + fadeIn(),
+                            exit = scaleOut() + fadeOut()
+                        ) {
+                            Row {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                FilledTonalButton(
+                                    onClick = onUseCalculatorValue,
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .height(32.dp)
+                                        .testTag("btn_load_from_calc")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Calculate,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "Load calc",
+                                        fontFamily = Outfit,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // 3. Material 3 Numeric Converter Keypad (bounded rows so all 4 rows always display properly)
+            // 3. Staggered Expressive Numeric Converter Keypad
             ConverterKeypad(
                 onDigit = onDigit,
                 onBackspace = onBackspace,
@@ -345,12 +553,12 @@ fun UnitConverterScreen(
                 modifier = if (isCompactHeight) {
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
                 } else {
                     Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
                 }
             )
         }
@@ -361,155 +569,136 @@ fun UnitConverterScreen(
 private fun ConversionUnitCard(
     title: String,
     currentUnit: UnitDefinition,
-    units: List<UnitDefinition>,
     value: String,
     isInput: Boolean,
-    onSelectUnit: (UnitDefinition) -> Unit,
+    onOpenPicker: () -> Unit,
     onCopy: () -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
     val colors = LocalCalculatorColors.current
-    var isDropdownOpen by remember { mutableStateOf(false) }
     val valueScrollState = rememberScrollState()
 
     LaunchedEffect(value) {
         valueScrollState.scrollTo(valueScrollState.maxValue)
     }
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (isInput) colors.surfaceContainerHigh else colors.surfaceContainer,
-        border = if (isInput) BorderStroke(1.5.dp, colors.accent) else null,
+    val cardBg = if (isInput) scheme.surfaceContainerHigh else scheme.surfaceContainerLow
+    val border = if (isInput) BorderStroke(1.5.dp, scheme.primary) else BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.3f))
+
+    ElevatedCard(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = cardBg),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (isInput) 2.dp else 0.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title.uppercase(),
-                    color = if (isInput) colors.accent else colors.displaySecondaryText,
-                    fontFamily = Outfit,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.8.sp
-                )
-
-                Box {
+        Surface(
+            color = Color.Transparent,
+            shape = RoundedCornerShape(24.dp),
+            border = border,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
-                        onClick = { isDropdownOpen = true },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isInput) colors.surfaceContainer else colors.surfaceContainerHigh,
+                        shape = CircleShape,
+                        color = if (isInput) scheme.primaryContainer else scheme.tertiaryContainer
+                    ) {
+                        Text(
+                            text = title.uppercase(),
+                            color = if (isInput) scheme.onPrimaryContainer else scheme.onTertiaryContainer,
+                            fontFamily = Outfit,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+
+                    Surface(
+                        onClick = onOpenPicker,
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isInput) scheme.surfaceContainer else scheme.surfaceContainerHigh,
                         modifier = Modifier.testTag("btn_select_unit_${title.uppercase()}")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${currentUnit.name} (${currentUnit.symbol})",
-                                color = colors.displayText,
-                                fontFamily = Outfit,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            AnimatedContent(
+                                targetState = "${currentUnit.name} (${currentUnit.symbol})",
+                                transitionSpec = { ZxMotion.flipTransition() },
+                                label = "unit_pill_label_${title}"
+                            ) { label ->
+                                Text(
+                                    text = label,
+                                    color = scheme.onSurface,
+                                    fontFamily = Outfit,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
                                 contentDescription = "Select $title unit",
-                                tint = colors.displaySecondaryText,
+                                tint = scheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
                     }
-
-                    DropdownMenu(
-                        expanded = isDropdownOpen,
-                        onDismissRequest = { isDropdownOpen = false },
-                        containerColor = colors.surfaceContainerHigh
-                    ) {
-                        units.forEach { unit ->
-                            val selected = unit == currentUnit
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = "${unit.name} (${unit.symbol})",
-                                        fontFamily = Outfit,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (selected) colors.accent else colors.displayText
-                                    )
-                                },
-                                trailingIcon = if (selected) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = colors.accent,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                } else null,
-                                onClick = {
-                                    onSelectUnit(unit)
-                                    isDropdownOpen = false
-                                }
-                            )
-                        }
-                    }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(valueScrollState),
-                    contentAlignment = Alignment.CenterStart
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val valueSize = when {
-                        value.length > 14 -> 22.sp
-                        value.length > 10 -> 26.sp
-                        else -> 30.sp
-                    }
-                    AnimatedContent(
-                        targetState = value,
-                        transitionSpec = { ZxMotion.numberTickerTransition(up = !isInput) },
-                        label = "conv_value_${title}"
-                    ) { txt ->
-                        Text(
-                            text = txt,
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(valueScrollState),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        val targetSize = when {
+                            value.length > 14 -> 22f
+                            value.length > 10 -> 26f
+                            else -> 30f
+                        }
+                        val animSize by animateFloatAsState(
+                            targetValue = targetSize,
+                            animationSpec = ZxMotion.fastSpatialSpring(),
+                            label = "conv_font_size_$title"
+                        )
+                        RollingDigitsText(
+                            text = value,
                             color = if (isInput) colors.displayText else colors.displayResult,
-                            fontFamily = Outfit,
-                            fontSize = valueSize,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Start,
-                            maxLines = 1,
                             style = MaterialTheme.typography.headlineMedium.copy(
-                                fontSize = valueSize,
+                                fontSize = animSize.sp,
+                                fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum"
                             ),
+                            textAlign = TextAlign.Start,
                             modifier = Modifier.testTag("value_${title.uppercase()}")
                         )
                     }
-                }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
 
-                IconButton(onClick = onCopy) {
-                    Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
+                    AnimatedCopyButton(
+                        onCopy = onCopy,
                         contentDescription = "Copy $title value",
-                        tint = colors.displaySecondaryText,
-                        modifier = Modifier.size(18.dp)
+                        size = 34.dp,
+                        iconSize = 17.dp,
+                        containerColor = if (isInput) scheme.surfaceContainer else scheme.surfaceContainerHigh,
+                        contentColor = scheme.onSurfaceVariant
                     )
                 }
             }
@@ -528,7 +717,7 @@ private fun ConverterKeypad(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalCalculatorColors.current
-    val spacing = 10.dp
+    val spacing = 8.dp
 
     Column(
         modifier = modifier,
@@ -537,173 +726,51 @@ private fun ConverterKeypad(
         val rowModifier = if (isScrollMode) {
             Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(52.dp)
         } else {
             Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = false)
-                .heightIn(min = 50.dp, max = 74.dp)
+                .heightIn(min = 46.dp, max = 72.dp)
         }
 
         // Row 1: 7, 8, 9, DEL
-        Row(
-            modifier = rowModifier,
-            horizontalArrangement = Arrangement.spacedBy(spacing)
-        ) {
-            CalculatorButton(
-                text = "7",
-                backgroundColor = colors.numKeyBg,
-                textColor = colors.numKeyText,
-                onClick = { onDigit("7") },
-                fontSize = 24.sp,
-                modifier = Modifier.weight(1f)
-            )
-            CalculatorButton(
-                text = "8",
-                backgroundColor = colors.numKeyBg,
-                textColor = colors.numKeyText,
-                onClick = { onDigit("8") },
-                fontSize = 24.sp,
-                modifier = Modifier.weight(1f)
-            )
-            CalculatorButton(
-                text = "9",
-                backgroundColor = colors.numKeyBg,
-                textColor = colors.numKeyText,
-                onClick = { onDigit("9") },
-                fontSize = 24.sp,
-                modifier = Modifier.weight(1f)
-            )
-            CalculatorButton(
-                text = "DEL",
-                backgroundColor = colors.actionKeyBg,
-                textColor = colors.actionKeyText,
-                onClick = onBackspace,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                contentDesc = "Delete digit",
-                testTag = "btn_conv_backspace",
-                modifier = Modifier.weight(1f)
-            )
+        StaggeredEntrance(index = 0, delayPerItemMs = 22, modifier = rowModifier) {
+            Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                CalculatorButton("7", colors.numKeyBg, colors.numKeyText, { onDigit("7") }, fontSize = 24.sp, tonalElevation = 1.dp, modifier = Modifier.weight(1f))
+                CalculatorButton("8", colors.numKeyBg, colors.numKeyText, { onDigit("8") }, fontSize = 24.sp, tonalElevation = 1.dp, modifier = Modifier.weight(1f))
+                CalculatorButton("9", colors.numKeyBg, colors.numKeyText, { onDigit("9") }, fontSize = 24.sp, tonalElevation = 1.dp, modifier = Modifier.weight(1f))
+                CalculatorButton("DEL", colors.actionKeyBg, colors.actionKeyText, onBackspace, fontSize = 16.sp, fontWeight = FontWeight.Bold, contentDesc = "Delete digit", testTag = "btn_conv_backspace", modifier = Modifier.weight(1f))
+            }
         }
 
         // Row 2: 4, 5, 6, AC
-        Row(
-            modifier = rowModifier,
-            horizontalArrangement = Arrangement.spacedBy(spacing)
-        ) {
-            CalculatorButton(
-                text = "4",
-                backgroundColor = colors.numKeyBg,
-                textColor = colors.numKeyText,
-                onClick = { onDigit("4") },
-                fontSize = 24.sp,
-                modifier = Modifier.weight(1f)
-            )
-            CalculatorButton(
-                text = "5",
-                backgroundColor = colors.numKeyBg,
-                textColor = colors.numKeyText,
-                onClick = { onDigit("5") },
-                fontSize = 24.sp,
-                modifier = Modifier.weight(1f)
-            )
-            CalculatorButton(
-                text = "6",
-                backgroundColor = colors.numKeyBg,
-                textColor = colors.numKeyText,
-                onClick = { onDigit("6") },
-                fontSize = 24.sp,
-                modifier = Modifier.weight(1f)
-            )
-            CalculatorButton(
-                text = "AC",
-                backgroundColor = colors.actionKeyBg,
-                textColor = colors.actionKeyText,
-                onClick = onClear,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                contentDesc = "All Clear",
-                testTag = "btn_conv_clear",
-                modifier = Modifier.weight(1f)
-            )
+        StaggeredEntrance(index = 1, delayPerItemMs = 22, modifier = rowModifier) {
+            Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                CalculatorButton("4", colors.numKeyBg, colors.numKeyText, { onDigit("4") }, fontSize = 24.sp, tonalElevation = 1.dp, modifier = Modifier.weight(1f))
+                CalculatorButton("5", colors.numKeyBg, colors.numKeyText, { onDigit("5") }, fontSize = 24.sp, tonalElevation = 1.dp, modifier = Modifier.weight(1f))
+                CalculatorButton("6", colors.numKeyBg, colors.numKeyText, { onDigit("6") }, fontSize = 24.sp, tonalElevation = 1.dp, modifier = Modifier.weight(1f))
+                CalculatorButton("AC", colors.actionKeyBg, colors.actionKeyText, onClear, fontSize = 16.sp, fontWeight = FontWeight.Bold, contentDesc = "All Clear", testTag = "btn_conv_clear", modifier = Modifier.weight(1f))
+            }
         }
 
         // Row 3: 1, 2, 3, ±
-        Row(
-            modifier = rowModifier,
-            horizontalArrangement = Arrangement.spacedBy(spacing)
-        ) {
-            CalculatorButton(
-                text = "1",
-                backgroundColor = colors.numKeyBg,
-                textColor = colors.numKeyText,
-                onClick = { onDigit("1") },
-                fontSize = 24.sp,
-                modifier = Modifier.weight(1f)
-            )
-            CalculatorButton(
-                text = "2",
-                backgroundColor = colors.numKeyBg,
-                textColor = colors.numKeyText,
-                onClick = { onDigit("2") },
-                fontSize = 24.sp,
-                modifier = Modifier.weight(1f)
-            )
-            CalculatorButton(
-                text = "3",
-                backgroundColor = colors.numKeyBg,
-                textColor = colors.numKeyText,
-                onClick = { onDigit("3") },
-                fontSize = 24.sp,
-                modifier = Modifier.weight(1f)
-            )
-            CalculatorButton(
-                text = "±",
-                backgroundColor = colors.operatorKeyBg,
-                textColor = colors.operatorKeyText,
-                onClick = onToggleSign,
-                fontSize = 22.sp,
-                contentDesc = "Toggle Sign",
-                testTag = "btn_conv_sign",
-                modifier = Modifier.weight(1f)
-            )
+        StaggeredEntrance(index = 2, delayPerItemMs = 22, modifier = rowModifier) {
+            Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                CalculatorButton("1", colors.numKeyBg, colors.numKeyText, { onDigit("1") }, fontSize = 24.sp, tonalElevation = 1.dp, modifier = Modifier.weight(1f))
+                CalculatorButton("2", colors.numKeyBg, colors.numKeyText, { onDigit("2") }, fontSize = 24.sp, tonalElevation = 1.dp, modifier = Modifier.weight(1f))
+                CalculatorButton("3", colors.numKeyBg, colors.numKeyText, { onDigit("3") }, fontSize = 24.sp, tonalElevation = 1.dp, modifier = Modifier.weight(1f))
+                CalculatorButton("±", colors.operatorKeyBg, colors.operatorKeyText, onToggleSign, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, contentDesc = "Toggle Sign", testTag = "btn_conv_sign", modifier = Modifier.weight(1f))
+            }
         }
 
         // Row 4: 0 (2x), ., To Calc
-        Row(
-            modifier = rowModifier,
-            horizontalArrangement = Arrangement.spacedBy(spacing)
-        ) {
-            CalculatorButton(
-                text = "0",
-                backgroundColor = colors.numKeyBg,
-                textColor = colors.numKeyText,
-                onClick = { onDigit("0") },
-                fontSize = 24.sp,
-                modifier = Modifier.weight(2f)
-            )
-            CalculatorButton(
-                text = ".",
-                backgroundColor = colors.numKeyBg,
-                textColor = colors.numKeyText,
-                onClick = { onDigit(".") },
-                fontSize = 26.sp,
-                contentDesc = "Decimal point",
-                testTag = "btn_conv_dot",
-                modifier = Modifier.weight(1f)
-            )
-            CalculatorButton(
-                text = "To Calc",
-                backgroundColor = colors.equalsKeyBg,
-                textColor = colors.equalsKeyText,
-                onClick = onSendToCalculator,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                contentDesc = "Send result to calculator",
-                testTag = "btn_conv_to_calc",
-                modifier = Modifier.weight(1f)
-            )
+        StaggeredEntrance(index = 3, delayPerItemMs = 22, modifier = rowModifier) {
+            Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                CalculatorButton("0", colors.numKeyBg, colors.numKeyText, { onDigit("0") }, fontSize = 24.sp, tonalElevation = 1.dp, modifier = Modifier.weight(2f))
+                CalculatorButton(".", colors.numKeyBg, colors.numKeyText, { onDigit(".") }, fontSize = 26.sp, tonalElevation = 1.dp, contentDesc = "Decimal point", testTag = "btn_conv_dot", modifier = Modifier.weight(1f))
+                CalculatorButton("To Calc", colors.equalsKeyBg, colors.equalsKeyText, onSendToCalculator, fontSize = 14.sp, fontWeight = FontWeight.Bold, tonalElevation = 3.dp, contentDesc = "Send result to calculator", testTag = "btn_conv_to_calc", modifier = Modifier.weight(1f))
+            }
         }
     }
 }
